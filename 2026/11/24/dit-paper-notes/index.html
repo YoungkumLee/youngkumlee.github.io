@@ -27,23 +27,22 @@
 <meta property="og:site_name" content="Keep Young!">
 <meta property="og:description" content="从 U-Net 的多尺度特征、DiT 的潜空间分块，到 Looped-DiT 的步内循环，理解图像生成模型如何分配去噪计算。">
 <meta property="og:locale" content="zh_CN">
-<meta property="og:image" content="https://youngkumlee.github.io/images/denoising-backbones/ddpm.png">
-<meta property="og:image" content="https://youngkumlee.github.io/images/denoising-backbones/u-net.png">
-<meta property="og:image" content="https://youngkumlee.github.io/images/denoising-backbones/adm-adagn.png">
-<meta property="og:image" content="https://youngkumlee.github.io/images/denoising-backbones/ldm.png">
-<meta property="og:image" content="https://youngkumlee.github.io/images/denoising-backbones/u-vit.png">
+<meta property="og:image" content="https://lmb.informatik.uni-freiburg.de/people/ronneber/u-net/u-net-architecture.png">
+<meta property="og:image" content="https://arxiv.org/html/2112.10752v2/final_figure.svg">
+<meta property="og:image" content="https://arxiv.org/html/2209.12152v4/uvit.png">
 <meta property="og:image" content="https://youngkumlee.github.io/images/dit-architecture.png">
 <meta property="og:image" content="https://youngkumlee.github.io/images/denoising-backbones/dit-scaling.png">
-<meta property="og:image" content="https://youngkumlee.github.io/images/denoising-backbones/text-conditioning.png">
-<meta property="og:image" content="https://youngkumlee.github.io/images/denoising-backbones/elt.png">
+<meta property="og:image" content="https://arxiv.org/html/2310.00426v3/model_arch.png">
+<meta property="og:image" content="https://youngkumlee.github.io/images/denoising-backbones/mmdit-paper-figure.png">
+<meta property="og:image" content="https://youngkumlee.github.io/images/denoising-backbones/elt-paper-figure.png">
 <meta property="og:image" content="https://youngkumlee.github.io/images/denoising-backbones/looped-dit-architecture.png">
 <meta property="og:image" content="https://youngkumlee.github.io/images/denoising-backbones/looped-dit-budget.png">
 <meta property="article:published_time" content="2026-11-24T02:02:00.000Z">
-<meta property="article:modified_time" content="2026-12-01T08:10:24.480Z">
+<meta property="article:modified_time" content="2026-12-01T08:25:06.125Z">
 <meta property="article:author" content="YoungkumLee">
 <meta property="article:tag" content="生成模型">
 <meta name="twitter:card" content="summary">
-<meta name="twitter:image" content="https://youngkumlee.github.io/images/denoising-backbones/ddpm.png">
+<meta name="twitter:image" content="https://lmb.informatik.uni-freiburg.de/people/ronneber/u-net/u-net-architecture.png">
 
 <link rel="canonical" href="https://youngkumlee.github.io/2026/11/24/dit-paper-notes/">
 
@@ -220,37 +219,27 @@
         <p>扩散模型从噪声开始生成图像。采样器反复调用去噪网络，用它在当前时刻给出的预测更新样本。既然这个过程已经在迭代，为什么还要让去噪网络在<strong>同一个采样时刻</strong>里循环多次？</p>
 <p>从 U-Net 到 DiT，再到 Looped-DiT，回答这个问题要先看单步计算如何组织。U-Net 在不同空间尺度之间传递特征，DiT 让图像块以 token 的形式交互，Looped-DiT 则重复使用中间层，让同一批 token 有更多机会互相修正。</p>
 <h2 id="去噪网络在预测什么？"><a href="#去噪网络在预测什么？" class="headerlink" title="去噪网络在预测什么？"></a>去噪网络在预测什么？</h2><p>以 2020 年的 DDPM 为例，训练时先随机抽取时间步 <em>t</em>，再按该时刻的噪声强度，将一份已知的高斯噪声混入干净图像，得到样本 <em>x</em><sub>t</sub>。U-Net 接收 <em>x</em><sub>t</sub> 与 <em>t</em>，用预测噪声和真实噪声之间的均方误差训练。固定的加噪公式让训练可以直接构造任意时间步的样本。 <a target="_blank" rel="noopener" href="https://arxiv.org/html/2006.11239#S3">DDPM §3</a></p>
-<figure class="article-figure">
-  <a href="/images/denoising-backbones/ddpm.png"><img src="/images/denoising-backbones/ddpm.png" alt="DDPM 训练随机选取时间步，预测已加入的噪声。采样从纯噪声开始，由采样器在每步使用网络预测来更新图像。" width="1120" height="444" loading="lazy" decoding="async"></a>
-  <figcaption>DDPM 的训练与采样。根据 Ho 等人的 <a target="_blank" rel="noopener" href="https://arxiv.org/html/2006.11239#S3">算法 1 和 2</a> 绘制。</figcaption>
-</figure>
-
-<p>图中的下半部分是采样。第一份输入来自随机噪声，随后每次都把当前预测交给采样器，计算更接近干净图像的下一份输入。同一套 U-Net 权重在各时间步复用。带条件的模型还会接收类别或文本等信息，有的主干则预测干净样本或速度场，供采样器更新。</p>
+<p>生成时，DDPM 从纯噪声开始。采样器在每个时间步调用同一个 U-Net，根据预测噪声计算下一步的样本，直到逆过程结束。条件生成可以接收类别或文本。后续的一些主干也用干净样本或速度场来参数化采样所需的预测。 <a target="_blank" rel="noopener" href="https://arxiv.org/html/2006.11239#S3">DDPM 训练与采样算法</a></p>
 <h2 id="U-Net-在空间尺度之间传递特征"><a href="#U-Net-在空间尺度之间传递特征" class="headerlink" title="U-Net 在空间尺度之间传递特征"></a>U-Net 在空间尺度之间传递特征</h2><h3 id="从图像分割到像素空间扩散"><a href="#从图像分割到像素空间扩散" class="headerlink" title="从图像分割到像素空间扩散"></a>从图像分割到像素空间扩散</h3><p>U-Net 最早用于生物医学图像分割。沿图的左侧向下，每个阶段先做卷积，再通过池化缩小特征图，同时增加通道数。深层特征覆盖的空间范围逐步扩大。右侧把低分辨率特征逐级放大，每到一个尺度，就接收左侧同一尺度的编码特征。 <a target="_blank" rel="noopener" href="https://arxiv.org/html/1505.04597#S2">U-Net §2</a></p>
 <figure class="article-figure" id="u-net-architecture">
-  <a href="/images/denoising-backbones/u-net.png"><img src="/images/denoising-backbones/u-net.png" alt="原始 U-Net 架构。左侧四次下采样，从 64 通道扩展至 1024 通道。右侧四次上采样。各层用横向跳跃连接传递裁剪后的编码特征。" width="1120" height="690" loading="lazy" decoding="async"></a>
-  <figcaption>原始 U-Net 的卷积编码器与解码器。方框标注各阶段卷积后的尺寸与通道数，虚线表示裁剪后拼接。根据 <a target="_blank" rel="noopener" href="https://arxiv.org/html/1505.04597#S1.F1">Ronneberger 等人的论文图 1</a> 绘制，也可查看<a target="_blank" rel="noopener" href="https://lmb.informatik.uni-freiburg.de/people/ronneber/u-net/u-net-architecture.png">作者原图</a>。</figcaption>
+  <a target="_blank" rel="noopener" href="https://lmb.informatik.uni-freiburg.de/people/ronneber/u-net/u-net-architecture.png"><img src="https://lmb.informatik.uni-freiburg.de/people/ronneber/u-net/u-net-architecture.png" alt="U-Net 原论文图 1。左侧逐级下采样，右侧逐级上采样。横向箭头表示复制和裁剪编码特征，供解码端拼接。" loading="lazy" decoding="async"></a>
+  <figcaption>U-Net 的卷积编码器与解码器。图为 <a target="_blank" rel="noopener" href="https://arxiv.org/html/1505.04597#S1.F1">Ronneberger 等人的论文图 1</a>，由<a target="_blank" rel="noopener" href="https://lmb.informatik.uni-freiburg.de/people/ronneber/u-net/">作者团队</a>提供。</figcaption>
 </figure>
 
 <p>以图中最下面的跳跃连接为例，解码器把 28 × 28 的瓶颈特征上采样到 56 × 56，把左侧的 64 × 64 特征裁到相同尺寸，再沿通道拼接。后续两次无填充的 3 × 3 卷积把结果缩到 52 × 52。分割任务依靠这条连接恢复边界的位置，扩散 U-Net 也借助这条路径把高分辨率特征传到输出端。</p>
 <p>DDPM 把 U-Net 用在像素空间，在残差块中注入时间步信息，并把自注意力放在 16 × 16 的特征图上。2021 年的 ADM 将注意力扩展到 32 × 32、16 × 16 和 8 × 8 三种分辨率。在条件注入上，自适应组归一化（AdaGN）把时间步和类别嵌入映射成缩放与偏移，再施加到归一化后的特征上。 <a target="_blank" rel="noopener" href="https://arxiv.org/html/2006.11239#A2">DDPM 附录 B</a> · <a target="_blank" rel="noopener" href="https://arxiv.org/html/2105.05233#S3">ADM §3</a></p>
-<figure class="article-figure">
-  <a href="/images/denoising-backbones/adm-adagn.png"><img src="/images/denoising-backbones/adm-adagn.png" alt="ADM 表 3 的消融中，相加再做组归一化得到 15.08 FID，AdaGN 得到 13.06 FID。" width="1120" height="398" loading="lazy" decoding="async"></a>
-  <figcaption>同一组 ADM 架构消融中的条件注入对比。数据来自 <a target="_blank" rel="noopener" href="https://arxiv.org/html/2105.05233#S3.T3">Dhariwal 与 Nichol 的表 3</a>。</figcaption>
-</figure>
-
-<p>图中比较的是 ADM 的同一组消融。换用 AdaGN 后，FID 从 15.08 降至 13.06。这项改动也解释了后来的 DiT 为何从归一化层入手传递条件。两者都让时间步和类别决定特征如何缩放与偏移，具体采用的归一化与残差设计各有不同。</p>
+<p>ADM 的消融固定了其余架构设置，采用 AdaGN 时 FID 为 13.06，采用条件相加与 GroupNorm 时为 15.08。后来的 DiT 也让时间步和类别控制归一化后的缩放与偏移，并为残差分支加入了额外的门控。 <a target="_blank" rel="noopener" href="https://arxiv.org/html/2105.05233#S3.T3">ADM 表 3</a></p>
 <h3 id="潜空间扩散先改变了计算的位置"><a href="#潜空间扩散先改变了计算的位置" class="headerlink" title="潜空间扩散先改变了计算的位置"></a>潜空间扩散先改变了计算的位置</h3><p>Rombach 等人的潜空间扩散模型（LDM）把图像压缩与去噪分成两个阶段。第一阶段训练自编码器，让图像能在较小的网格上表示。第二阶段冻结这个表示空间，在编码器输出的潜变量上加噪，用带时间条件的 U-Net 学习逆过程。生成时直接从潜空间的噪声开始，采样结束后才调用图像解码器。 <a target="_blank" rel="noopener" href="https://arxiv.org/html/2112.10752#S3">LDM §3</a></p>
 <figure class="article-figure">
-  <a href="/images/denoising-backbones/ldm.png"><img src="/images/denoising-backbones/ldm.png" alt="LDM 由图像编码器、潜空间 U-Net 和图像解码器组成。文本编码特征经交叉注意力注入 U-Net。" width="2120" height="1136" loading="lazy" decoding="async"></a>
-  <figcaption>LDM 将编码和解码留在像素空间边界，让反复调用的去噪器工作在潜空间。根据 <a target="_blank" rel="noopener" href="https://arxiv.org/html/2112.10752#S3.F3">Rombach 等人的图 3</a> 绘制。</figcaption>
+  <a target="_blank" rel="noopener" href="https://arxiv.org/html/2112.10752v2/final_figure.svg"><img src="https://arxiv.org/html/2112.10752v2/final_figure.svg" alt="LDM 原论文图 3。图像在像素空间和潜空间之间经编码器和解码器转换，去噪 U-Net 在潜空间工作，编码后的条件通过交叉注意力接入。" width="686" height="270" loading="lazy" decoding="async"></a>
+  <figcaption>潜空间扩散模型的图像编码、去噪与条件注入。<a target="_blank" rel="noopener" href="https://arxiv.org/html/2112.10752v2#S3.F3">Rombach 等人的论文图 3</a>。</figcaption>
 </figure>
 
-<p>图中的文本支路说明了条件如何接入。U-Net 中的空间特征生成查询，文本编码器的输出提供键和值，交叉注意力把相关文字信息写入图像特征。若编码器沿宽、高各压缩 8 倍，256 × 256 的图像对应 32 × 32 的潜变量网格，反复执行的主干只处理这张更小的网格。DiT 的原始实验沿用了这条潜空间管线。</p>
+<p>在文本条件下，U-Net 的空间特征生成查询，文本编码器的输出提供键和值，交叉注意力据此更新图像特征。若编码器沿宽、高各压缩 8 倍，256 × 256 的图像对应 32 × 32 的潜变量网格，反复执行的主干只处理这张更小的网格。DiT 的原始实验沿用了这条潜空间管线。</p>
 <h2 id="DiT-把带噪潜变量变成-token"><a href="#DiT-把带噪潜变量变成-token" class="headerlink" title="DiT 把带噪潜变量变成 token"></a>DiT 把带噪潜变量变成 token</h2><h3 id="U-ViT-与-DiT-的两种取舍"><a href="#U-ViT-与-DiT-的两种取舍" class="headerlink" title="U-ViT 与 DiT 的两种取舍"></a>U-ViT 与 DiT 的两种取舍</h3><p>U-ViT 和 DiT 的预印本都出现在 2022 年。Bao 等人的 U-ViT 把带噪图像块、时间步和条件一并放进 Transformer。网络各层处理相同长度的 token 序列，浅层输出经长跳跃连接送给对应深层。深层把当前状态和跳跃特征按通道拼接，再做线性投影。 <a target="_blank" rel="noopener" href="https://arxiv.org/html/2209.12152#S3">U-ViT §3</a></p>
 <figure class="article-figure">
-  <a href="/images/denoising-backbones/u-vit.png"><img src="/images/denoising-backbones/u-vit.png" alt="U-ViT 把时间步、条件和带噪图像块组成 token 序列，并用长跳跃连接在浅层和深层之间传递特征。" width="2120" height="1154" loading="lazy" decoding="async"></a>
-  <figcaption>U-ViT 按 Transformer 深度连接浅层与深层。根据 <a target="_blank" rel="noopener" href="https://arxiv.org/html/2209.12152#S1.F1">Bao 等人的图 1</a> 绘制。</figcaption>
+  <a target="_blank" rel="noopener" href="https://arxiv.org/html/2209.12152v4/uvit.png"><img src="https://arxiv.org/html/2209.12152v4/uvit.png" alt="U-ViT 原论文图 1。时间步、条件和带噪图像块组成 token 序列，浅层与深层之间有长跳跃连接。" width="530" height="637" loading="lazy" decoding="async"></a>
+  <figcaption>U-ViT 的输入 token 与长跳跃连接。<a target="_blank" rel="noopener" href="https://arxiv.org/html/2209.12152v4#S1.F1">Bao 等人的论文图 1</a>。</figcaption>
 </figure>
 
 <p>U-Net 的横连跨接同一空间尺度，U-ViT 的横连跨接 Transformer 的不同深度。Peebles 与 Xie 则进一步简化了主干，用顺序排列的 Transformer 块处理潜变量 token，集中研究宽度、深度和 token 数如何影响生成效果。 <a target="_blank" rel="noopener" href="https://arxiv.org/html/2212.09748v2#S3">DiT §3</a></p>
@@ -268,17 +257,22 @@
 </figure>
 
 <p>左图按 S、B、L、XL 四种主干规模分组。纵轴是 FID-50K，越低越好，气泡大小对应单次去噪前向的计算量。同一组内，较小的 patch 对应更大的气泡和更低的 FID。右图比较的是另一组开启引导的模型，其中 DiT-XL&#x2F;2 继续训练到 700 万步，在 ImageNet 256 × 256 类别条件生成中使用无分类器引导，取得 <strong>2.27 FID-50K</strong>。 <a target="_blank" rel="noopener" href="https://arxiv.org/html/2212.09748v2#S5">DiT §5</a></p>
-<h3 id="从类别标签到文本序列"><a href="#从类别标签到文本序列" class="headerlink" title="从类别标签到文本序列"></a>从类别标签到文本序列</h3><p>PixArt-α 和 Stable Diffusion 3 展示了把类别条件扩展到文本序列的两种做法。PixArt-α 在 DiT 块的自注意力和前馈层之间加入交叉注意力，图像 token 提供查询，文本 token 提供键和值。Stable Diffusion 3 的 <strong>MMDiT</strong> 则让图像和文本各用一套权重生成 Q、K、V，并把两组 token 沿序列拼接后做联合注意力。 <a target="_blank" rel="noopener" href="https://arxiv.org/html/2310.00426#S2.SS3">PixArt-α §2.3</a> · <a target="_blank" rel="noopener" href="https://arxiv.org/html/2403.03206#S4">Stable Diffusion 3 §4</a></p>
+<h3 id="从类别标签到文本序列"><a href="#从类别标签到文本序列" class="headerlink" title="从类别标签到文本序列"></a>从类别标签到文本序列</h3><p>PixArt-α 在 DiT 块的自注意力和前馈层之间加入交叉注意力。图像 token 提供查询，文本 token 提供键和值。交叉注意力的输出送回图像流，供后续的前馈层继续处理。 <a target="_blank" rel="noopener" href="https://arxiv.org/html/2310.00426#S2.SS3">PixArt-α §2.3</a></p>
 <figure class="article-figure">
-  <a href="/images/denoising-backbones/text-conditioning.png"><img src="/images/denoising-backbones/text-conditioning.png" alt="PixArt-α 用图像 token 查询文本的键和值。MMDiT 用模态各自的参数生成图文特征，再用联合注意力更新两条支路。" width="2120" height="1504" loading="lazy" decoding="async"></a>
-  <figcaption>交叉注意力与联合注意力的图文数据流。根据 <a target="_blank" rel="noopener" href="https://arxiv.org/html/2310.00426#S2.F4">PixArt-α 图 4</a> 与 <a target="_blank" rel="noopener" href="https://arxiv.org/html/2403.03206v1#S4.F2.sf2">MMDiT 图 2(b)</a> 绘制。</figcaption>
+  <a target="_blank" rel="noopener" href="https://arxiv.org/html/2310.00426v3/model_arch.png"><img src="https://arxiv.org/html/2310.00426v3/model_arch.png" alt="PixArt-α 原论文图 4。原 DiT 模块中加入了读取文本条件的交叉注意力，并用 adaLN-single 处理时间步。" width="440" height="590" loading="lazy" decoding="async"></a>
+  <figcaption>PixArt-α 的交叉注意力与 adaLN-single。<a target="_blank" rel="noopener" href="https://arxiv.org/html/2310.00426v3#S2.F4">Chen 等人的论文图 4</a>。</figcaption>
 </figure>
 
-<p>比较图里的输出端可以看出，PixArt-α 的交叉注意力只更新图像流，文本作为条件供图像查询。MMDiT 的联合注意力结果可以拆回图像流和文本流，让文本表示也根据当前图像特征更新。Stable Diffusion 3 同时采用整流流（rectified flow）训练，沿连接噪声与数据的直线路径定义监督目标，由主干预测采样时使用的速度场。</p>
+<p>Stable Diffusion 3 的 <strong>MMDiT</strong> 则用两套参数分别为图像和文本生成 Q、K、V，再把两种模态的序列拼接起来做联合注意力。输出重新拆成图像流与文本流，文本表示也能根据当前图像特征更新。Stable Diffusion 3 同时采用整流流（rectified flow）训练，沿连接噪声与数据的直线路径定义监督目标，由主干预测采样时使用的速度场。 <a target="_blank" rel="noopener" href="https://arxiv.org/html/2403.03206#S4">Stable Diffusion 3 §4</a></p>
+<figure class="article-figure">
+  <a href="/images/denoising-backbones/mmdit-paper-figure.png"><img src="/images/denoising-backbones/mmdit-paper-figure.png" alt="MMDiT 原论文图 2(b)。文本和图像分别进行归一化和投影，在同一个注意力模块中交互，再进入各自的残差和 MLP 路径。" width="450" height="773" loading="lazy" decoding="async"></a>
+  <figcaption>单个 MMDiT 块。截自 <a target="_blank" rel="noopener" href="https://proceedings.mlr.press/v235/esser24a.html">Esser 等人发表于 ICML 2024 的论文图 2(b)</a>，<a target="_blank" rel="noopener" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>。</figcaption>
+</figure>
+
 <h2 id="Looped-DiT-在一个去噪步内复用权重"><a href="#Looped-DiT-在一个去噪步内复用权重" class="headerlink" title="Looped-DiT 在一个去噪步内复用权重"></a>Looped-DiT 在一个去噪步内复用权重</h2><h3 id="ELT-如何训练可提前退出的模型？"><a href="#ELT-如何训练可提前退出的模型？" class="headerlink" title="ELT 如何训练可提前退出的模型？"></a>ELT 如何训练可提前退出的模型？</h3><p>2026 年的 ELT 已在类别条件图像和视频生成中研究权重共享。训练时，短循环作为学生，学习同一网络跑到最大轮数时的教师预测。因为学生路径就是教师路径的前几轮，两个输出能从同一次展开中获得。训练完成后，可按推理预算选择在哪一轮读出预测。 <a target="_blank" rel="noopener" href="https://arxiv.org/html/2604.09168#S4">ELT §4</a></p>
 <figure class="article-figure">
-  <a href="/images/denoising-backbones/elt.png"><img src="/images/denoising-backbones/elt.png" alt="ELT 重复运行共享块。训练时轮次较多的教师预测监督提前退出的学生预测，推理时可选择执行多少轮。" width="2120" height="1134" loading="lazy" decoding="async"></a>
-  <figcaption>ELT 的循环内自蒸馏与可变深度推理。根据 <a target="_blank" rel="noopener" href="https://arxiv.org/html/2604.09168#S4.F3">Goyal 等人的图 3</a> 绘制。</figcaption>
+  <a href="/images/denoising-backbones/elt-paper-figure.png"><img src="/images/denoising-backbones/elt-paper-figure.png" alt="ELT 原论文图 3。左图展示训练时在共享块之间施加循环内自蒸馏，右图展示不同推理轮次的输出。" width="1730" height="804" loading="lazy" decoding="async"></a>
+  <figcaption>ELT 的循环内自蒸馏与提前退出。截自 <a target="_blank" rel="noopener" href="https://arxiv.org/html/2604.09168v3#S4.F3">Goyal 等人的预印本图 3</a>，<a target="_blank" rel="noopener" href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>。</figcaption>
 </figure>
 
 <h3 id="两层循环分别更新什么？"><a href="#两层循环分别更新什么？" class="headerlink" title="两层循环分别更新什么？"></a>两层循环分别更新什么？</h3><p>Chng 等人的 <strong>Looped-DiT</strong> 把循环用于开放文本提示的图像生成。它从 MiniT2I 的像素空间 MMDiT 出发，用 flow matching 训练。去噪器在每个采样时刻处理同一份带噪图像和文本，通过循环逐轮改写两种模态的隐藏状态。 <a target="_blank" rel="noopener" href="https://arxiv.org/html/2609.40305v1#S2">Looped-DiT §2</a></p>
