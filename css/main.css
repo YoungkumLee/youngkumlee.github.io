@@ -2640,6 +2640,20 @@ a:focus-visible,
 .post .post-body h3 {
   font-size: 1.16em;
 }
+.post .post-body .article-figure {
+  margin: 1.4em 0;
+}
+.article-figure img {
+  display: block;
+  height: auto;
+  margin-inline: auto;
+}
+.article-figure figcaption {
+  color: var(--reading-muted);
+  font-size: 14px;
+  line-height: 1.6;
+  margin-top: 8px;
+}
 .post .post-body .highlight {
   border: 1px solid var(--reading-line);
   border-radius: 6px;
