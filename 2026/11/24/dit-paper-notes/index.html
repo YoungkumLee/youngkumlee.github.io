@@ -28,7 +28,7 @@
 <meta property="og:description" content="从 U-Net 的多尺度特征、DiT 的潜空间分块，到 Looped-DiT 的步内循环，理解图像生成模型如何分配去噪计算。">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:image" content="https://lmb.informatik.uni-freiburg.de/people/ronneber/u-net/u-net-architecture.png">
-<meta property="og:image" content="https://arxiv.org/html/2112.10752v2/final_figure.svg">
+<meta property="og:image" content="https://ommer-lab.com/wp-content/uploads/2022/08/article-Figure3-1-1024x508.png">
 <meta property="og:image" content="https://arxiv.org/html/2209.12152v4/uvit.png">
 <meta property="og:image" content="https://youngkumlee.github.io/images/dit-architecture.png">
 <meta property="og:image" content="https://youngkumlee.github.io/images/denoising-backbones/dit-scaling.png">
@@ -231,7 +231,7 @@
 <p>ADM 的消融固定了其余架构设置，采用 AdaGN 时 FID 为 13.06，采用条件相加与 GroupNorm 时为 15.08。后来的 DiT 也让时间步和类别控制归一化后的缩放与偏移，并为残差分支加入了额外的门控。 <a target="_blank" rel="noopener" href="https://arxiv.org/html/2105.05233#S3.T3">ADM 表 3</a></p>
 <h3 id="潜空间扩散先改变了计算的位置"><a href="#潜空间扩散先改变了计算的位置" class="headerlink" title="潜空间扩散先改变了计算的位置"></a>潜空间扩散先改变了计算的位置</h3><p>Rombach 等人的潜空间扩散模型（LDM）把图像压缩与去噪分成两个阶段。第一阶段训练自编码器，让图像能在较小的网格上表示。第二阶段冻结这个表示空间，在编码器输出的潜变量上加噪，用带时间条件的 U-Net 学习逆过程。生成时直接从潜空间的噪声开始，采样结束后才调用图像解码器。 <a target="_blank" rel="noopener" href="https://arxiv.org/html/2112.10752#S3">LDM §3</a></p>
 <figure class="article-figure">
-  <a target="_blank" rel="noopener" href="https://arxiv.org/html/2112.10752v2/final_figure.svg"><img src="https://arxiv.org/html/2112.10752v2/final_figure.svg" alt="LDM 原论文图 3。图像在像素空间和潜空间之间经编码器和解码器转换，去噪 U-Net 在潜空间工作，编码后的条件通过交叉注意力接入。" width="686" height="270" loading="lazy" decoding="async"></a>
+  <a target="_blank" rel="noopener" href="https://ommer-lab.com/wp-content/uploads/2022/08/article-Figure3-1-1024x508.png"><img src="https://ommer-lab.com/wp-content/uploads/2022/08/article-Figure3-1-1024x508.png" alt="LDM 原论文图 3。图像在像素空间和潜空间之间经编码器和解码器转换，去噪 U-Net 在潜空间工作，编码后的条件通过交叉注意力接入。" width="1024" height="508" loading="lazy" decoding="async"></a>
   <figcaption>潜空间扩散模型的图像编码、去噪与条件注入。<a target="_blank" rel="noopener" href="https://arxiv.org/html/2112.10752v2#S3.F3">Rombach 等人的论文图 3</a>。</figcaption>
 </figure>
 
