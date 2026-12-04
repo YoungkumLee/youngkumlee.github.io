@@ -247,12 +247,17 @@
 <td>固定的前向过程及其真后验，以及含可训练参数的生成模型。</td>
 </tr>
 </tbody></table>
-<h3 id="前向转移与保留率"><a href="#前向转移与保留率" class="headerlink" title="前向转移与保留率"></a>前向转移与保留率</h3><p>对 <script type="math/tex">0\le s<t\le1</script>，记 <script type="math/tex">\alpha_{t\mid s}=\alpha_t/\alpha_s</script>，其中 <script type="math/tex">\alpha_s>0</script>。论文先考虑一般的替换分布 <script type="math/tex">\boldsymbol\pi</script>。令 <script type="math/tex">Q_{t\mid s}[i,j]=q(z_t=j\mid z_s=i)</script>，即行是来源、列是去向。每一行都把 <script type="math/tex">\alpha_{t\mid s}</script> 留给当前类别，再把余下的质量按 <script type="math/tex">\boldsymbol\pi</script> 分配。</p>
+<h3 id="前向转移与保留率"><a href="#前向转移与保留率" class="headerlink" title="前向转移与保留率"></a>前向转移与保留率</h3><p>对 <script type="math/tex">0\le s<t\le1</script>，记 <script type="math/tex">\alpha_{t\mid s}=\alpha_t/\alpha_s</script>，其中 <script type="math/tex">\alpha_s>0</script>。论文附录 A.1.1 <a href="#%E5%8F%82%E8%80%83%E6%96%87%E7%8C%AE">[1]</a> 先考虑一般的替换分布 <script type="math/tex">\boldsymbol\pi</script>。令 <script type="math/tex">Q_{t\mid s}[i,j]=q(z_t=j\mid z_s=i)</script>，即第 <script type="math/tex">i</script> 行表示来源类别，第 <script type="math/tex">j</script> 列表示去向类别。每一步以 <script type="math/tex">\alpha_{t\mid s}</script> 的概率保留当前类别，以 <script type="math/tex">1-\alpha_{t\mid s}</script> 的概率按 <script type="math/tex">\boldsymbol\pi</script> 重新抽取类别。</p>
 <script type="math/tex; mode=display">
 Q_{t\mid s}
 =\alpha_{t\mid s}I+(1-\alpha_{t\mid s})\mathbf 1\boldsymbol\pi^\top .
 </script>
-<p>对于 one-hot 列向量 <script type="math/tex">\mathbf z_s</script>，下一时刻的类别概率向量是</p>
+<h4 id="从转移矩阵读出条件分布"><a href="#从转移矩阵读出条件分布" class="headerlink" title="从转移矩阵读出条件分布"></a>从转移矩阵读出条件分布</h4><p>若 <script type="math/tex">z_s=i</script>，则 <script type="math/tex">\mathbf z_s=\mathbf e_i</script>，其中 <script type="math/tex">\mathbf e_i</script> 是第 <script type="math/tex">i</script> 个分量为 1 的 one-hot 列向量。左乘 <script type="math/tex">\mathbf e_i^\top</script> 会取出 <script type="math/tex">Q_{t\mid s}</script> 的第 <script type="math/tex">i</script> 行。把这一行转成列向量，就得到 <script type="math/tex">Q_{t\mid s}^{\top}\mathbf z_s</script>。它的第 <script type="math/tex">j</script> 个分量就是转到类别 <script type="math/tex">j</script> 的概率。</p>
+<script type="math/tex; mode=display">
+\big[Q_{t\mid s}^{\top}\mathbf z_s\big]_j
+=Q_{t\mid s}[i,j]=q(z_t=j\mid z_s=i).
+</script>
+<p>因此 <script type="math/tex">Q_{t\mid s}^{\top}\mathbf z_s</script> 给出了条件分布 <script type="math/tex">q(\mathbf z_t\mid\mathbf z_s)</script> 的整列概率。论文用 <script type="math/tex">\operatorname{Cat}(\mathbf z_t;\mathbf p)</script> 表示参数为 <script type="math/tex">\mathbf p</script> 的分类分布，令 <script type="math/tex">\mathbf z_t=\mathbf e_j</script> 就会读出 <script type="math/tex">\mathbf p</script> 的第 <script type="math/tex">j</script> 项。代入转移矩阵可得</p>
 <script type="math/tex; mode=display">
 \begin{aligned}
 Q_{t\mid s}^{\top}\mathbf z_s
@@ -262,8 +267,78 @@ Q_{t\mid s}^{\top}\mathbf z_s
 &=\alpha_{t\mid s}\mathbf z_s+(1-\alpha_{t\mid s})\boldsymbol\pi .
 \end{aligned}
 </script>
-<p>最后一步用到 one-hot 的分量和为 1。令 <script type="math/tex">P=\mathbf 1\boldsymbol\pi^\top</script>，则 <script type="math/tex">P^2=\mathbf 1(\boldsymbol\pi^\top\mathbf 1)\boldsymbol\pi^\top=P</script>。两步的转移相乘时，<script type="math/tex">I</script> 的系数是 <script type="math/tex">\alpha_{s\mid r}\alpha_{t\mid s}</script>，其余三项都是 <script type="math/tex">P</script>，且系数之和为 <script type="math/tex">1-\alpha_{s\mid r}\alpha_{t\mid s}</script>。因此两步合成后的保留率正是 <script type="math/tex">\alpha_{s\mid r}\alpha_{t\mid s}=\alpha_t/\alpha_r</script>。用 <script type="math/tex">Q_u=\alpha_u I+(1-\alpha_u)P</script> 表示从干净状态到 <script type="math/tex">u</script> 的边缘转移，也就有 <script type="math/tex">Q_sQ_{t\mid s}=Q_t</script>。</p>
-<p>MDLM 取 <script type="math/tex">\boldsymbol\pi=\mathbf m</script>。一旦 <script type="math/tex">z_s=m</script>，转移向量就是 <script type="math/tex">\alpha_{t\mid s}\mathbf m+(1-\alpha_{t\mid s})\mathbf m=\mathbf m</script>，因此 <script type="math/tex">m</script> 是吸收态。干净位置到任意时刻的边缘分布是</p>
+<p>最后一步用到 <script type="math/tex">\mathbf 1^\top\mathbf z_s=1</script>。完整的条件分布于是写成</p>
+<script type="math/tex; mode=display">
+\boxed{
+q(\mathbf z_t\mid\mathbf z_s)
+=\operatorname{Cat}(\mathbf z_t;Q_{t\mid s}^{\top}\mathbf z_s)
+=\operatorname{Cat}\!\left(\mathbf z_t;\ \alpha_{t\mid s}\mathbf z_s
+ +(1-\alpha_{t\mid s})\boldsymbol\pi\right).
+}
+</script>
+<h4 id="为什么两步转移要做矩阵乘法"><a href="#为什么两步转移要做矩阵乘法" class="headerlink" title="为什么两步转移要做矩阵乘法"></a>为什么两步转移要做矩阵乘法</h4><p>设 <script type="math/tex">0\le r<s<t\le1</script>。已知 <script type="math/tex">z_r=i</script>，要算最后 <script type="math/tex">z_t=j</script> 的概率，先按中间时刻的类别 <script type="math/tex">z_s=k</script> 分情况。每条路径 <script type="math/tex">i\to k\to j</script> 的概率是两段条件概率的乘积，然后把所有互斥路径的概率相加。</p>
+<script type="math/tex; mode=display">
+\begin{aligned}
+q(z_t=j\mid z_r=i)
+&=\sum_k q(z_s=k\mid z_r=i)\,q(z_t=j\mid z_s=k,z_r=i)\\
+&=\sum_k q(z_s=k\mid z_r=i)\,q(z_t=j\mid z_s=k)\\
+&=\sum_k Q_{s\mid r}[i,k]Q_{t\mid s}[k,j]\\
+&=(Q_{s\mid r}Q_{t\mid s})[i,j].
+\end{aligned}
+</script>
+<p>第一行用到全概率公式，第二行用到前向过程的马尔可夫性质。给定中间状态 <script type="math/tex">z_s=k</script>，从 <script type="math/tex">s</script> 到 <script type="math/tex">t</script> 的转移只依赖该状态。这就解释了按「行是来源、列是去向」的约定，先走的 <script type="math/tex">Q_{s\mid r}</script> 写在左边。若直接更新概率列向量，则是先用 <script type="math/tex">Q_{s\mid r}^{\top}</script> 乘 <script type="math/tex">\mathbf z_r</script>，再左乘 <script type="math/tex">Q_{t\mid s}^{\top}</script>，得到 <script type="math/tex">Q_{t\mid s}^{\top}Q_{s\mid r}^{\top}\mathbf z_r=(Q_{s\mid r}Q_{t\mid s})^{\top}\mathbf z_r</script>。</p>
+<h4 id="把两步转移逐项展开"><a href="#把两步转移逐项展开" class="headerlink" title="把两步转移逐项展开"></a>把两步转移逐项展开</h4><p>记 <script type="math/tex">P=\mathbf 1\boldsymbol\pi^\top</script>。<script type="math/tex">P</script> 的每一行都是 <script type="math/tex">\boldsymbol\pi^\top</script>，表示无论从哪个类别出发，都按同一分布重新抽取一次。连做两次，最后一次仍按 <script type="math/tex">\boldsymbol\pi</script> 抽取，所以 <script type="math/tex">P^2=P</script>。用矩阵算一遍就是</p>
+<script type="math/tex; mode=display">
+P^2=(\mathbf 1\boldsymbol\pi^\top)(\mathbf 1\boldsymbol\pi^\top)
+=\mathbf 1(\boldsymbol\pi^\top\mathbf 1)\boldsymbol\pi^\top
+=\mathbf 1\boldsymbol\pi^\top=P,
+</script>
+<p>其中 <script type="math/tex">\boldsymbol\pi^\top\mathbf 1=1</script>，因为 <script type="math/tex">\boldsymbol\pi</script> 是概率向量。写 <script type="math/tex">a=\alpha_{s\mid r}</script>、<script type="math/tex">b=\alpha_{t\mid s}</script>，把两步转移的乘积按分配律展开。</p>
+<script type="math/tex; mode=display">
+\begin{aligned}
+Q_{s\mid r}Q_{t\mid s}
+&=(aI+(1-a)P)(bI+(1-b)P)\\
+&=abI^2+a(1-b)IP+(1-a)bPI+(1-a)(1-b)P^2\\
+&=abI+\big[a(1-b)+(1-a)b+(1-a)(1-b)\big]P\\
+&=abI+\big[a(1-b)+(1-a)\big]P\\
+&=abI+(1-ab)P.
+\end{aligned}
+</script>
+<p>四项依次对应「两步都保留」「第一步保留、第二步重抽」「第一步重抽、第二步保留」和「两步都重抽」。只有第一种走的是两步的保留分支，所以合成后的保留系数是 <script type="math/tex">ab</script>。如果 <script type="math/tex">\boldsymbol\pi</script> 也能抽到原类别 <script type="math/tex">i</script>，最终仍为 <script type="math/tex">i</script> 的总概率还要加上重抽回到 <script type="math/tex">i</script> 的贡献，得到 <script type="math/tex">ab+(1-ab)\pi_i</script>。</p>
+<p>把 <script type="math/tex">a,b</script> 换回日程的比值，中间时刻的 <script type="math/tex">\alpha_s</script> 正好约掉。</p>
+<script type="math/tex; mode=display">
+ab=\frac{\alpha_s}{\alpha_r}\frac{\alpha_t}{\alpha_s}
+=\frac{\alpha_t}{\alpha_r}=\alpha_{t\mid r}.
+</script>
+<p>所以 <script type="math/tex">Q_{s\mid r}Q_{t\mid s}=Q_{t\mid r}</script>。从干净状态出发的转移记为 <script type="math/tex">Q_u=\alpha_u I+(1-\alpha_u)P</script>。在理想端点 <script type="math/tex">\alpha_0=1</script> 下，干净状态就是 <script type="math/tex">\mathbf z_0=\mathbf x</script>，此时 <script type="math/tex">Q_u=Q_{u\mid 0}</script>。先从干净状态走到 <script type="math/tex">s</script>，再从 <script type="math/tex">s</script> 走到 <script type="math/tex">t</script>，两步的保留系数为 <script type="math/tex">\alpha_s\alpha_{t\mid s}=\alpha_t</script>，因此 <script type="math/tex">Q_sQ_{t\mid s}=Q_t</script>。这个等式也会在下一节的贝叶斯公式中用来计算 <script type="math/tex">q(z_t\mid x)</script>。</p>
+<h4 id="MDLM-中保留率为什么是概率之比"><a href="#MDLM-中保留率为什么是概率之比" class="headerlink" title="MDLM 中保留率为什么是概率之比"></a>MDLM 中保留率为什么是概率之比</h4><p>MDLM 令 <script type="math/tex">\boldsymbol\pi=\mathbf m</script>，也就是重抽时必定得到 <code>[MASK]</code>。如果 <script type="math/tex">z_s=m</script>，保留和重抽都会得到 <script type="math/tex">m</script>，所以 <script type="math/tex">q(z_t=m\mid z_s=m)=1</script>，称 <script type="math/tex">m</script> 为<strong>吸收态</strong>。如果 <script type="math/tex">z_s=x</script> 还可见，那么到 <script type="math/tex">t</script> 只有两种结果，以 <script type="math/tex">\alpha_{t\mid s}</script> 的概率保留原 token，以 <script type="math/tex">1-\alpha_{t\mid s}</script> 的概率变成掩码。</p>
+<p>从干净 token <script type="math/tex">x</script> 出发，到 <script type="math/tex">s</script> 仍可见的概率是 <script type="math/tex">\alpha_s</script>。要到 <script type="math/tex">t</script> 仍可见，必须先到 <script type="math/tex">s</script> 仍可见，然后在 <script type="math/tex">s\to t</script> 继续保留。因此 <script type="math/tex">\alpha_t=\alpha_s\alpha_{t\mid s}</script>。从条件概率也能读出这个比值。因为到 <script type="math/tex">t</script> 仍可见一定意味着到 <script type="math/tex">s</script> 仍可见，两者同时发生的概率就是 <script type="math/tex">\alpha_t</script>。把它除以到 <script type="math/tex">s</script> 仍可见的概率 <script type="math/tex">\alpha_s</script>，便得到 <script type="math/tex">\alpha_{t\mid s}=\alpha_t/\alpha_s</script>。</p>
+<p>例如 <script type="math/tex">\alpha_s=0.8</script>、<script type="math/tex">\alpha_t=0.6</script>，则 <script type="math/tex">\alpha_{t\mid s}=0.75</script>。从干净 token 出发，经过 <script type="math/tex">s</script> 到达 <script type="math/tex">t</script> 一共有三条概率非零的路径。</p>
+<table>
+<thead>
+<tr>
+<th>时刻 <script type="math/tex">s</script></th>
+<th>时刻 <script type="math/tex">t</script></th>
+<th>路径概率</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>原 token</td>
+<td>原 token</td>
+<td><script type="math/tex">0.8\times0.75=0.6</script></td>
+</tr>
+<tr>
+<td>原 token</td>
+<td><code>[MASK]</code></td>
+<td><script type="math/tex">0.8\times0.25=0.2</script></td>
+</tr>
+<tr>
+<td><code>[MASK]</code></td>
+<td><code>[MASK]</code></td>
+<td><script type="math/tex">0.2\times1=0.2</script></td>
+</tr>
+</tbody></table>
+<p>把两条通向 <code>[MASK]</code> 的路径相加，得到时刻 <script type="math/tex">t</script> 的掩码概率 <script type="math/tex">0.2+0.2=0.4=1-\alpha_t</script>。对中间状态求和后，只关心时刻 <script type="math/tex">t</script> 的结果，这就是从干净 token 到 <script type="math/tex">t</script> 的边缘分布。</p>
 <script type="math/tex; mode=display">
 q(\mathbf{z}_t\mid\mathbf{x})=\operatorname{Cat}\!\left(
 \mathbf{z}_t;\ \alpha_t\mathbf{x}+(1-\alpha_t)\mathbf m
