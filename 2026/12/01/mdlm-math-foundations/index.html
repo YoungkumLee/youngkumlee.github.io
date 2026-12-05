@@ -28,7 +28,7 @@
 <meta property="og:description" content="逐步推导掩码扩散的前向过程、贝叶斯后验、SUBS 和连续时间 NELBO，并对照官方 PyTorch 实现。">
 <meta property="og:locale" content="zh_CN">
 <meta property="article:published_time" content="2026-12-01T05:22:58.000Z">
-<meta property="article:modified_time" content="2026-12-01T13:55:26.907Z">
+<meta property="article:modified_time" content="2026-12-05T13:42:56.435Z">
 <meta property="article:author" content="YoungkumLee">
 <meta property="article:tag" content="生成模型">
 <meta name="twitter:card" content="summary">
@@ -189,14 +189,14 @@
 
           
 
-          <span class="post-meta-item post-reading-time">约 15 分钟阅读</span>
+          <span class="post-meta-item post-reading-time">约 18 分钟阅读</span>
             <div class="post-description">逐步推导掩码扩散的前向过程、贝叶斯后验、SUBS 和连续时间 NELBO，并对照官方 PyTorch 实现。</div>
 
         </div>
       </header>
         <details class="article-toc">
           <summary>文章目录</summary>
-          <nav aria-label="文章目录"><ol class="article-toc-list"><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#1-%E4%BB%8E%E5%B9%B2%E5%87%80%E6%96%87%E6%9C%AC%E5%BE%97%E5%88%B0%E6%8E%A9%E7%A0%81%E6%80%81"><span class="article-toc-list-text">1. 从干净文本得到掩码态</span></a><ol class="article-toc-list-child"><li class="article-toc-list-item article-toc-list-level-3"><a class="article-toc-list-link" href="#%E5%89%8D%E5%90%91%E8%BD%AC%E7%A7%BB%E4%B8%8E%E4%BF%9D%E7%95%99%E7%8E%87"><span class="article-toc-list-text">前向转移与保留率</span></a></li></ol></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#2-%E7%94%A8%E8%B4%9D%E5%8F%B6%E6%96%AF%E5%85%AC%E5%BC%8F%E6%B1%82%E7%9C%9F%E5%90%8E%E9%AA%8C"><span class="article-toc-list-text">2. 用贝叶斯公式求真后验</span></a><ol class="article-toc-list-child"><li class="article-toc-list-item article-toc-list-level-3"><a class="article-toc-list-link" href="#%E6%83%85%E5%86%B5%E4%B8%80%EF%BC%9A%E5%BD%93%E5%89%8D%E8%83%BD%E7%9C%8B%E5%88%B0%E5%8E%9F-token"><span class="article-toc-list-text">情况一：当前能看到原 token</span></a></li><li class="article-toc-list-item article-toc-list-level-3"><a class="article-toc-list-link" href="#%E6%83%85%E5%86%B5%E4%BA%8C%EF%BC%9A%E5%BD%93%E5%89%8D%E6%98%AF%E6%8E%A9%E7%A0%81"><span class="article-toc-list-text">情况二：当前是掩码</span></a></li></ol></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#3-%E6%8A%8A%E7%9C%9F%E5%90%8E%E9%AA%8C%E5%8F%98%E6%88%90%E5%8F%AF%E9%87%87%E6%A0%B7%E7%9A%84%E6%A8%A1%E5%9E%8B"><span class="article-toc-list-text">3. 把真后验变成可采样的模型</span></a><ol class="article-toc-list-child"><li class="article-toc-list-item article-toc-list-level-3"><a class="article-toc-list-link" href="#%E4%B8%80%E8%88%AC%E7%9A%84%E4%BB%A3%E5%85%A5%E5%BC%8F%E5%8F%82%E6%95%B0%E5%8C%96"><span class="article-toc-list-text">一般的代入式参数化</span></a></li><li class="article-toc-list-item article-toc-list-level-3"><a class="article-toc-list-link" href="#SUBS-%E7%9A%84%E4%B8%A4%E4%B8%AA%E7%BA%A6%E6%9D%9F"><span class="article-toc-list-text">SUBS 的两个约束</span></a></li><li class="article-toc-list-item article-toc-list-level-3"><a class="article-toc-list-link" href="#%E5%8F%8D%E5%90%91%E9%87%87%E6%A0%B7%E5%A6%82%E4%BD%95%E4%BD%BF%E7%94%A8%E8%BF%99%E4%B8%A4%E4%B8%AA%E6%A6%82%E7%8E%87"><span class="article-toc-list-text">反向采样如何使用这两个概率</span></a></li></ol></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#4-%E4%BB%8E%E8%B4%9F%E5%AF%B9%E6%95%B0%E4%BC%BC%E7%84%B6%E7%9A%84%E4%B8%8A%E7%95%8C%E5%BE%97%E5%88%B0%E9%80%90%E6%AD%A5-KL"><span class="article-toc-list-text">4. 从负对数似然的上界得到逐步 KL</span></a><ol class="article-toc-list-child"><li class="article-toc-list-item article-toc-list-level-3"><a class="article-toc-list-link" href="#NELBO-%E4%B8%BA%E4%BB%80%E4%B9%88%E6%9C%89%E4%B8%89%E9%A1%B9"><span class="article-toc-list-text">NELBO 为什么有三项</span></a></li><li class="article-toc-list-item article-toc-list-level-3"><a class="article-toc-list-link" href="#%E4%B8%BA%E4%BB%80%E4%B9%88%E6%8E%A9%E7%A0%81%E5%A4%84%E5%8F%AA%E6%9C%89%E4%B8%A4%E9%A1%B9-KL"><span class="article-toc-list-text">为什么掩码处只有两项 KL</span></a></li><li class="article-toc-list-item article-toc-list-level-3"><a class="article-toc-list-link" href="#RB2-%E6%B6%88%E6%8E%89%E6%8E%A9%E7%A0%81%E9%A1%B9%EF%BC%8CRB1-%E6%B6%88%E6%8E%89%E6%8C%87%E7%A4%BA%E5%87%BD%E6%95%B0"><span class="article-toc-list-text">RB2 消掉掩码项，RB1 消掉指示函数</span></a></li></ol></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#5-%E5%8F%96%E8%BF%9E%E7%BB%AD%E6%97%B6%E9%97%B4%E6%9E%81%E9%99%90"><span class="article-toc-list-text">5. 取连续时间极限</span></a><ol class="article-toc-list-child"><li class="article-toc-list-item article-toc-list-level-3"><a class="article-toc-list-link" href="#%E5%B7%AE%E5%88%86%E5%A6%82%E4%BD%95%E5%8F%98%E6%88%90%E6%97%B6%E9%97%B4%E6%9D%83%E9%87%8D"><span class="article-toc-list-text">差分如何变成时间权重</span></a></li><li class="article-toc-list-item article-toc-list-level-3"><a class="article-toc-list-link" href="#%E4%BB%8E%E5%8D%95%E4%BD%8D%E7%BD%AE%E5%88%B0%E6%95%B4%E6%9D%A1%E5%BA%8F%E5%88%97"><span class="article-toc-list-text">从单位置到整条序列</span></a></li></ol></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#6-%E8%AE%AD%E7%BB%83%E4%BB%A3%E7%A0%81%E5%A6%82%E4%BD%95%E8%AE%A1%E7%AE%97%E8%BF%99%E4%B8%AA%E7%9B%AE%E6%A0%87"><span class="article-toc-list-text">6. 训练代码如何计算这个目标</span></a><ol class="article-toc-list-child"><li class="article-toc-list-item article-toc-list-level-3"><a class="article-toc-list-link" href="#%E6%8A%BD%E5%8F%96%E4%B8%80%E6%89%B9%E6%97%B6%E9%97%B4"><span class="article-toc-list-text">抽取一批时间</span></a></li><li class="article-toc-list-item article-toc-list-level-3"><a class="article-toc-list-link" href="#%E6%8A%8A%E6%97%B6%E9%97%B4%E6%8D%A2%E7%AE%97%E6%88%90%E6%8E%A9%E7%A0%81%E7%8E%87%E5%92%8C%E6%9D%83%E9%87%8D"><span class="article-toc-list-text">把时间换算成掩码率和权重</span></a></li><li class="article-toc-list-item article-toc-list-level-3"><a class="article-toc-list-link" href="#%E6%9F%A5%E7%9C%9F%E5%AE%9E-token-%E7%9A%84%E6%A6%82%E7%8E%87%E5%B9%B6%E4%B9%98%E6%9D%83%E9%87%8D"><span class="article-toc-list-text">查真实 token 的概率并乘权重</span></a></li><li class="article-toc-list-item article-toc-list-level-3"><a class="article-toc-list-link" href="#%E5%BD%92%E7%BA%A6%E6%88%90%E5%8F%8D%E5%90%91%E4%BC%A0%E6%92%AD%E7%9A%84%E6%A0%87%E9%87%8F"><span class="article-toc-list-text">归约成反向传播的标量</span></a></li></ol></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#7-%E9%99%84%E5%BD%95-C%EF%BC%9A%E7%94%A8%E8%BF%9E%E7%BB%AD%E6%97%B6%E9%97%B4%E7%94%9F%E6%88%90%E7%9F%A9%E9%98%B5%E5%86%8D%E6%8E%A8%E4%B8%80%E6%AC%A1"><span class="article-toc-list-text">7. 附录 C：用连续时间生成矩阵再推一次</span></a><ol class="article-toc-list-child"><li class="article-toc-list-item article-toc-list-level-3"><a class="article-toc-list-link" href="#%E5%89%8D%E5%90%91%E9%80%9F%E7%8E%87%E4%B8%8E%E5%8F%8D%E5%90%91%E9%80%9F%E7%8E%87"><span class="article-toc-list-text">前向速率与反向速率</span></a></li><li class="article-toc-list-item article-toc-list-level-3"><a class="article-toc-list-link" href="#%E4%BB%8E%E4%B8%80%E6%AD%A5-KL-%E6%8F%90%E5%8F%96%E7%9E%AC%E6%97%B6%E6%8D%9F%E5%A4%B1"><span class="article-toc-list-text">从一步 KL 提取瞬时损失</span></a></li></ol></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#8-%E9%99%84%E5%BD%95-E-1%EF%BC%9A%E5%90%8C%E4%B8%80%E4%B8%AA%E7%9B%AE%E6%A0%87%E4%B9%9F%E5%8F%AF%E6%8C%89%E6%8E%A9%E7%A0%81%E7%8E%87%E7%A7%AF%E5%88%86"><span class="article-toc-list-text">8. 附录 E.1：同一个目标也可按掩码率积分</span></a></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#%E5%8F%82%E8%80%83%E6%96%87%E7%8C%AE"><span class="article-toc-list-text">参考文献</span></a></li></ol></nav>
+          <nav aria-label="文章目录"><ol class="article-toc-list"><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#1-%E5%89%8D%E5%90%91%E6%8E%A9%E7%A0%81%E8%BF%87%E7%A8%8B%E4%B8%8E%E8%BD%AC%E7%A7%BB%E7%9F%A9%E9%98%B5"><span class="article-toc-list-text">1. 前向掩码过程与转移矩阵</span></a><ol class="article-toc-list-child"><li class="article-toc-list-item article-toc-list-level-3"><a class="article-toc-list-link" href="#%E5%89%8D%E5%90%91%E8%BD%AC%E7%A7%BB%E4%B8%8E%E4%BF%9D%E7%95%99%E7%8E%87"><span class="article-toc-list-text">前向转移与保留率</span></a></li></ol></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#2-%E7%9C%9F%E5%AE%9E%E9%80%86%E5%90%91%E5%90%8E%E9%AA%8C%E7%9A%84%E8%B4%9D%E5%8F%B6%E6%96%AF%E6%8E%A8%E5%AF%BC"><span class="article-toc-list-text">2. 真实逆向后验的贝叶斯推导</span></a><ol class="article-toc-list-child"><li class="article-toc-list-item article-toc-list-level-3"><a class="article-toc-list-link" href="#%E5%8F%AF%E8%A7%81%E7%8A%B6%E6%80%81%E7%9A%84%E7%9C%9F%E5%AE%9E%E5%90%8E%E9%AA%8C"><span class="article-toc-list-text">可见状态的真实后验</span></a></li><li class="article-toc-list-item article-toc-list-level-3"><a class="article-toc-list-link" href="#%E6%8E%A9%E7%A0%81%E7%8A%B6%E6%80%81%E7%9A%84%E7%9C%9F%E5%AE%9E%E5%90%8E%E9%AA%8C"><span class="article-toc-list-text">掩码状态的真实后验</span></a></li></ol></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#3-%E9%80%86%E5%90%91%E6%A8%A1%E5%9E%8B%E7%9A%84%E5%8F%82%E6%95%B0%E5%8C%96%EF%BC%9A%E4%B8%80%E8%88%AC%E5%BD%A2%E5%BC%8F%E4%B8%8E-SUBS-%E7%BA%A6%E6%9D%9F"><span class="article-toc-list-text">3. 逆向模型的参数化：一般形式与 SUBS 约束</span></a><ol class="article-toc-list-child"><li class="article-toc-list-item article-toc-list-level-3"><a class="article-toc-list-link" href="#3-1-%E7%94%A8%E7%BD%91%E7%BB%9C%E9%A2%84%E6%B5%8B%E5%8F%82%E6%95%B0%E5%8C%96%E9%80%86%E5%90%91%E5%88%86%E5%B8%83"><span class="article-toc-list-text">3.1 用网络预测参数化逆向分布</span></a></li><li class="article-toc-list-item article-toc-list-level-3"><a class="article-toc-list-link" href="#3-2-%E5%8F%AF%E8%A7%81%E7%8A%B6%E6%80%81%EF%BC%9A%E9%80%86%E5%90%91%E5%88%86%E5%B8%83%E9%80%80%E5%8C%96%E4%B8%BA%E7%A1%AE%E5%AE%9A%E6%80%A7%E5%A4%8D%E5%88%B6"><span class="article-toc-list-text">3.2 可见状态：逆向分布退化为确定性复制</span></a></li><li class="article-toc-list-item article-toc-list-level-3"><a class="article-toc-list-link" href="#3-3-%E6%8E%A9%E7%A0%81%E7%8A%B6%E6%80%81%EF%BC%9A%E6%99%AE%E9%80%9A%E7%B1%BB%E5%88%AB%E4%B8%8E%E6%8E%A9%E7%A0%81%E7%B1%BB%E5%88%AB%E7%9A%84%E9%80%86%E5%90%91%E6%A6%82%E7%8E%87"><span class="article-toc-list-text">3.3 掩码状态：普通类别与掩码类别的逆向概率</span></a></li><li class="article-toc-list-item article-toc-list-level-3"><a class="article-toc-list-link" href="#3-4-SUBS-%E7%BA%A6%E6%9D%9F%E5%8F%8A%E9%80%86%E5%90%91%E5%88%86%E5%B8%83%E7%9A%84%E7%AE%80%E5%8C%96"><span class="article-toc-list-text">3.4 SUBS 约束及逆向分布的简化</span></a></li><li class="article-toc-list-item article-toc-list-level-3"><a class="article-toc-list-link" href="#3-5-SUBS-%E9%80%86%E5%90%91%E5%88%86%E5%B8%83%E7%9A%84%E9%87%87%E6%A0%B7%E5%AE%9E%E7%8E%B0"><span class="article-toc-list-text">3.5 SUBS 逆向分布的采样实现</span></a></li></ol></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#4-%E7%A6%BB%E6%95%A3%E6%97%B6%E9%97%B4%E8%AE%AD%E7%BB%83%E7%9B%AE%E6%A0%87%EF%BC%9ANELBO-%E5%88%86%E8%A7%A3%E4%B8%8E-KL-%E5%8C%96%E7%AE%80"><span class="article-toc-list-text">4. 离散时间训练目标：NELBO 分解与 KL 化简</span></a><ol class="article-toc-list-child"><li class="article-toc-list-item article-toc-list-level-3"><a class="article-toc-list-link" href="#NELBO-%E7%9A%84%E8%B7%AF%E5%BE%84%E5%88%86%E8%A7%A3%E4%B8%8E%E4%B8%89%E9%A1%B9%E6%8D%9F%E5%A4%B1"><span class="article-toc-list-text">NELBO 的路径分解与三项损失</span></a></li><li class="article-toc-list-item article-toc-list-level-3"><a class="article-toc-list-link" href="#%E6%8E%A9%E7%A0%81%E7%8A%B6%E6%80%81%E7%9A%84%E4%B8%80%E6%AD%A5-KL-%E5%B1%95%E5%BC%80"><span class="article-toc-list-text">掩码状态的一步 KL 展开</span></a></li><li class="article-toc-list-item article-toc-list-level-3"><a class="article-toc-list-link" href="#SUBS-%E5%AF%B9-KL-%E7%9A%84%E7%AE%80%E5%8C%96%E4%B8%8E%E6%8E%A9%E7%A0%81%E6%8C%87%E7%A4%BA%E5%87%BD%E6%95%B0%E7%9A%84%E6%B6%88%E9%99%A4"><span class="article-toc-list-text">SUBS 对 KL 的简化与掩码指示函数的消除</span></a></li></ol></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#5-%E8%BF%9E%E7%BB%AD%E6%97%B6%E9%97%B4%E6%9E%81%E9%99%90%E4%B8%8E%E5%BA%8F%E5%88%97%E8%AE%AD%E7%BB%83%E7%9B%AE%E6%A0%87"><span class="article-toc-list-text">5. 连续时间极限与序列训练目标</span></a><ol class="article-toc-list-child"><li class="article-toc-list-item article-toc-list-level-3"><a class="article-toc-list-link" href="#%E7%A6%BB%E6%95%A3%E5%B7%AE%E5%88%86%E7%9A%84%E8%BF%9E%E7%BB%AD%E6%97%B6%E9%97%B4%E6%9E%81%E9%99%90"><span class="article-toc-list-text">离散差分的连续时间极限</span></a></li><li class="article-toc-list-item article-toc-list-level-3"><a class="article-toc-list-link" href="#%E4%BB%8E%E5%8D%95%E4%BD%8D%E7%BD%AE%E5%88%B0%E6%95%B4%E6%9D%A1%E5%BA%8F%E5%88%97"><span class="article-toc-list-text">从单位置到整条序列</span></a></li></ol></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#6-%E8%AE%AD%E7%BB%83%E7%9B%AE%E6%A0%87%E7%9A%84-PyTorch-%E5%AE%9E%E7%8E%B0"><span class="article-toc-list-text">6. 训练目标的 PyTorch 实现</span></a><ol class="article-toc-list-child"><li class="article-toc-list-item article-toc-list-level-3"><a class="article-toc-list-link" href="#%E6%8A%BD%E5%8F%96%E4%B8%80%E6%89%B9%E6%97%B6%E9%97%B4"><span class="article-toc-list-text">抽取一批时间</span></a></li><li class="article-toc-list-item article-toc-list-level-3"><a class="article-toc-list-link" href="#%E6%8A%8A%E6%97%B6%E9%97%B4%E6%8D%A2%E7%AE%97%E6%88%90%E6%8E%A9%E7%A0%81%E7%8E%87%E5%92%8C%E6%9D%83%E9%87%8D"><span class="article-toc-list-text">把时间换算成掩码率和权重</span></a></li><li class="article-toc-list-item article-toc-list-level-3"><a class="article-toc-list-link" href="#%E7%9C%9F%E5%AE%9E-token-%E7%9A%84%E5%AF%B9%E6%95%B0%E6%A6%82%E7%8E%87%E4%B8%8E%E6%8D%9F%E5%A4%B1%E5%8A%A0%E6%9D%83"><span class="article-toc-list-text">真实 token 的对数概率与损失加权</span></a></li><li class="article-toc-list-item article-toc-list-level-3"><a class="article-toc-list-link" href="#%E5%BD%92%E7%BA%A6%E6%88%90%E5%8F%8D%E5%90%91%E4%BC%A0%E6%92%AD%E7%9A%84%E6%A0%87%E9%87%8F"><span class="article-toc-list-text">归约成反向传播的标量</span></a></li></ol></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#7-%E9%99%84%E5%BD%95-C%EF%BC%9A%E5%9F%BA%E4%BA%8E%E8%BF%9E%E7%BB%AD%E6%97%B6%E9%97%B4%E9%A9%AC%E5%B0%94%E5%8F%AF%E5%A4%AB%E9%93%BE%E7%9A%84%E7%8B%AC%E7%AB%8B%E6%8E%A8%E5%AF%BC"><span class="article-toc-list-text">7. 附录 C：基于连续时间马尔可夫链的独立推导</span></a><ol class="article-toc-list-child"><li class="article-toc-list-item article-toc-list-level-3"><a class="article-toc-list-link" href="#%E5%89%8D%E5%90%91%E9%80%9F%E7%8E%87%E4%B8%8E%E5%8F%8D%E5%90%91%E9%80%9F%E7%8E%87"><span class="article-toc-list-text">前向速率与反向速率</span></a></li><li class="article-toc-list-item article-toc-list-level-3"><a class="article-toc-list-link" href="#%E4%BB%8E%E4%B8%80%E6%AD%A5-KL-%E6%8F%90%E5%8F%96%E7%9E%AC%E6%97%B6%E6%8D%9F%E5%A4%B1"><span class="article-toc-list-text">从一步 KL 提取瞬时损失</span></a></li></ol></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#8-%E9%99%84%E5%BD%95-E-1%EF%BC%9A%E5%99%AA%E5%A3%B0%E6%97%A5%E7%A8%8B%E7%9A%84%E9%87%8D%E5%8F%82%E6%95%B0%E5%8C%96%E4%B8%8E%E7%9B%AE%E6%A0%87%E4%B8%8D%E5%8F%98%E6%80%A7"><span class="article-toc-list-text">8. 附录 E.1：噪声日程的重参数化与目标不变性</span></a></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#%E5%8F%82%E8%80%83%E6%96%87%E7%8C%AE"><span class="article-toc-list-text">参考文献</span></a></li></ol></nav>
         </details>
 
     
@@ -209,17 +209,17 @@
 <p>前六节沿 Sahoo 等人的 MDLM 论文 <a href="#%E5%8F%82%E8%80%83%E6%96%87%E7%8C%AE">[1]</a> 展开，从前向掩码和贝叶斯后验推到连续时间训练损失，主线对应附录 A、B。末尾用附录 C 的连续时间马尔可夫链复核同一个目标，并解释附录 E.1 的噪声日程换元。</p>
 <p>文中的 Python 片段按对应公式整理，保留官方函数名和参数。原始实现集中在两个文件中。 <a target="_blank" rel="noopener" href="https://github.com/kuleshov-group/mdlm/blob/master/diffusion.py">diffusion.py</a> · <a target="_blank" rel="noopener" href="https://github.com/kuleshov-group/mdlm/blob/master/noise_schedule.py">noise_schedule.py</a></p>
 <ul>
-<li><a href="#1-%E4%BB%8E%E5%B9%B2%E5%87%80%E6%96%87%E6%9C%AC%E5%BE%97%E5%88%B0%E6%8E%A9%E7%A0%81%E6%80%81">从干净文本得到掩码态</a></li>
-<li><a href="#2-%E7%94%A8%E8%B4%9D%E5%8F%B6%E6%96%AF%E5%85%AC%E5%BC%8F%E6%B1%82%E7%9C%9F%E5%90%8E%E9%AA%8C">用贝叶斯公式求真后验</a></li>
-<li><a href="#3-%E6%8A%8A%E7%9C%9F%E5%90%8E%E9%AA%8C%E5%8F%98%E6%88%90%E5%8F%AF%E9%87%87%E6%A0%B7%E7%9A%84%E6%A8%A1%E5%9E%8B">把真后验变成可采样的模型</a></li>
-<li><a href="#4-%E4%BB%8E%E8%B4%9F%E5%AF%B9%E6%95%B0%E4%BC%BC%E7%84%B6%E7%9A%84%E4%B8%8A%E7%95%8C%E5%BE%97%E5%88%B0%E9%80%90%E6%AD%A5-KL">从负对数似然的上界得到逐步 KL</a></li>
-<li><a href="#5-%E5%8F%96%E8%BF%9E%E7%BB%AD%E6%97%B6%E9%97%B4%E6%9E%81%E9%99%90">取连续时间极限</a></li>
-<li><a href="#6-%E8%AE%AD%E7%BB%83%E4%BB%A3%E7%A0%81%E5%A6%82%E4%BD%95%E8%AE%A1%E7%AE%97%E8%BF%99%E4%B8%AA%E7%9B%AE%E6%A0%87">训练代码如何计算这个目标</a></li>
-<li><a href="#ctmc">附录 C：用连续时间生成矩阵再推一次</a></li>
-<li><a href="#noise-reparameterization">附录 E.1：同一个目标也可按掩码率积分</a></li>
+<li><a href="#1-%E5%89%8D%E5%90%91%E6%8E%A9%E7%A0%81%E8%BF%87%E7%A8%8B%E4%B8%8E%E8%BD%AC%E7%A7%BB%E7%9F%A9%E9%98%B5">前向掩码过程与转移矩阵</a></li>
+<li><a href="#2-%E7%9C%9F%E5%AE%9E%E9%80%86%E5%90%91%E5%90%8E%E9%AA%8C%E7%9A%84%E8%B4%9D%E5%8F%B6%E6%96%AF%E6%8E%A8%E5%AF%BC">真实逆向后验的贝叶斯推导</a></li>
+<li><a href="#3-%E9%80%86%E5%90%91%E6%A8%A1%E5%9E%8B%E7%9A%84%E5%8F%82%E6%95%B0%E5%8C%96%EF%BC%9A%E4%B8%80%E8%88%AC%E5%BD%A2%E5%BC%8F%E4%B8%8E-SUBS-%E7%BA%A6%E6%9D%9F">逆向模型的参数化：一般形式与 SUBS 约束</a></li>
+<li><a href="#4-%E7%A6%BB%E6%95%A3%E6%97%B6%E9%97%B4%E8%AE%AD%E7%BB%83%E7%9B%AE%E6%A0%87%EF%BC%9ANELBO-%E5%88%86%E8%A7%A3%E4%B8%8E-KL-%E5%8C%96%E7%AE%80">离散时间训练目标：NELBO 分解与 KL 化简</a></li>
+<li><a href="#5-%E8%BF%9E%E7%BB%AD%E6%97%B6%E9%97%B4%E6%9E%81%E9%99%90%E4%B8%8E%E5%BA%8F%E5%88%97%E8%AE%AD%E7%BB%83%E7%9B%AE%E6%A0%87">连续时间极限与序列训练目标</a></li>
+<li><a href="#6-%E8%AE%AD%E7%BB%83%E7%9B%AE%E6%A0%87%E7%9A%84-PyTorch-%E5%AE%9E%E7%8E%B0">训练目标的 PyTorch 实现</a></li>
+<li><a href="#ctmc">附录 C：基于连续时间马尔可夫链的独立推导</a></li>
+<li><a href="#noise-reparameterization">附录 E.1：噪声日程的重参数化与目标不变性</a></li>
 <li><a href="#%E5%8F%82%E8%80%83%E6%96%87%E7%8C%AE">参考文献</a></li>
 </ul>
-<h2 id="1-从干净文本得到掩码态"><a href="#1-从干净文本得到掩码态" class="headerlink" title="1. 从干净文本得到掩码态"></a>1. 从干净文本得到掩码态</h2><table>
+<h2 id="1-前向掩码过程与转移矩阵"><a href="#1-前向掩码过程与转移矩阵" class="headerlink" title="1. 前向掩码过程与转移矩阵"></a>1. 前向掩码过程与转移矩阵</h2><table>
 <thead>
 <tr>
 <th>符号</th>
@@ -276,7 +276,7 @@ q(\mathbf z_t\mid\mathbf z_s)
  +(1-\alpha_{t\mid s})\boldsymbol\pi\right).
 }
 </script>
-<h4 id="为什么两步转移要做矩阵乘法"><a href="#为什么两步转移要做矩阵乘法" class="headerlink" title="为什么两步转移要做矩阵乘法"></a>为什么两步转移要做矩阵乘法</h4><p>设 <script type="math/tex">0\le r<s<t\le1</script>。已知 <script type="math/tex">z_r=i</script>，要算最后 <script type="math/tex">z_t=j</script> 的概率，先按中间时刻的类别 <script type="math/tex">z_s=k</script> 分情况。每条路径 <script type="math/tex">i\to k\to j</script> 的概率是两段条件概率的乘积，然后把所有互斥路径的概率相加。</p>
+<h4 id="全概率公式与两步转移的矩阵乘积"><a href="#全概率公式与两步转移的矩阵乘积" class="headerlink" title="全概率公式与两步转移的矩阵乘积"></a>全概率公式与两步转移的矩阵乘积</h4><p>设 <script type="math/tex">0\le r<s<t\le1</script>。已知 <script type="math/tex">z_r=i</script>，要算最后 <script type="math/tex">z_t=j</script> 的概率，先按中间时刻的类别 <script type="math/tex">z_s=k</script> 分情况。每条路径 <script type="math/tex">i\to k\to j</script> 的概率是两段条件概率的乘积，然后把所有互斥路径的概率相加。</p>
 <script type="math/tex; mode=display">
 \begin{aligned}
 q(z_t=j\mid z_r=i)
@@ -287,7 +287,7 @@ q(z_t=j\mid z_r=i)
 \end{aligned}
 </script>
 <p>第一行用到全概率公式，第二行用到前向过程的马尔可夫性质。给定中间状态 <script type="math/tex">z_s=k</script>，从 <script type="math/tex">s</script> 到 <script type="math/tex">t</script> 的转移只依赖该状态。这就解释了按「行是来源、列是去向」的约定，先走的 <script type="math/tex">Q_{s\mid r}</script> 写在左边。若直接更新概率列向量，则是先用 <script type="math/tex">Q_{s\mid r}^{\top}</script> 乘 <script type="math/tex">\mathbf z_r</script>，再左乘 <script type="math/tex">Q_{t\mid s}^{\top}</script>，得到 <script type="math/tex">Q_{t\mid s}^{\top}Q_{s\mid r}^{\top}\mathbf z_r=(Q_{s\mid r}Q_{t\mid s})^{\top}\mathbf z_r</script>。</p>
-<h4 id="把两步转移逐项展开"><a href="#把两步转移逐项展开" class="headerlink" title="把两步转移逐项展开"></a>把两步转移逐项展开</h4><p>记 <script type="math/tex">P=\mathbf 1\boldsymbol\pi^\top</script>。<script type="math/tex">P</script> 的每一行都是 <script type="math/tex">\boldsymbol\pi^\top</script>，表示无论从哪个类别出发，都按同一分布重新抽取一次。连做两次，最后一次仍按 <script type="math/tex">\boldsymbol\pi</script> 抽取，所以 <script type="math/tex">P^2=P</script>。用矩阵算一遍就是</p>
+<h4 id="两步转移乘积的展开与合并"><a href="#两步转移乘积的展开与合并" class="headerlink" title="两步转移乘积的展开与合并"></a>两步转移乘积的展开与合并</h4><p>记 <script type="math/tex">P=\mathbf 1\boldsymbol\pi^\top</script>。<script type="math/tex">P</script> 的每一行都是 <script type="math/tex">\boldsymbol\pi^\top</script>，表示无论从哪个类别出发，都按同一分布重新抽取一次。连做两次，最后一次仍按 <script type="math/tex">\boldsymbol\pi</script> 抽取，所以 <script type="math/tex">P^2=P</script>。用矩阵算一遍就是</p>
 <script type="math/tex; mode=display">
 P^2=(\mathbf 1\boldsymbol\pi^\top)(\mathbf 1\boldsymbol\pi^\top)
 =\mathbf 1(\boldsymbol\pi^\top\mathbf 1)\boldsymbol\pi^\top
@@ -311,7 +311,7 @@ ab=\frac{\alpha_s}{\alpha_r}\frac{\alpha_t}{\alpha_s}
 =\frac{\alpha_t}{\alpha_r}=\alpha_{t\mid r}.
 </script>
 <p>所以 <script type="math/tex">Q_{s\mid r}Q_{t\mid s}=Q_{t\mid r}</script>。从干净状态出发的转移记为 <script type="math/tex">Q_u=\alpha_u I+(1-\alpha_u)P</script>。在理想端点 <script type="math/tex">\alpha_0=1</script> 下，干净状态就是 <script type="math/tex">\mathbf z_0=\mathbf x</script>，此时 <script type="math/tex">Q_u=Q_{u\mid 0}</script>。先从干净状态走到 <script type="math/tex">s</script>，再从 <script type="math/tex">s</script> 走到 <script type="math/tex">t</script>，两步的保留系数为 <script type="math/tex">\alpha_s\alpha_{t\mid s}=\alpha_t</script>，因此 <script type="math/tex">Q_sQ_{t\mid s}=Q_t</script>。这个等式也会在下一节的贝叶斯公式中用来计算 <script type="math/tex">q(z_t\mid x)</script>。</p>
-<h4 id="MDLM-中保留率为什么是概率之比"><a href="#MDLM-中保留率为什么是概率之比" class="headerlink" title="MDLM 中保留率为什么是概率之比"></a>MDLM 中保留率为什么是概率之比</h4><p>MDLM 令 <script type="math/tex">\boldsymbol\pi=\mathbf m</script>，也就是重抽时必定得到 <code>[MASK]</code>。如果 <script type="math/tex">z_s=m</script>，保留和重抽都会得到 <script type="math/tex">m</script>，所以 <script type="math/tex">q(z_t=m\mid z_s=m)=1</script>，称 <script type="math/tex">m</script> 为<strong>吸收态</strong>。如果 <script type="math/tex">z_s=x</script> 还可见，那么到 <script type="math/tex">t</script> 只有两种结果，以 <script type="math/tex">\alpha_{t\mid s}</script> 的概率保留原 token，以 <script type="math/tex">1-\alpha_{t\mid s}</script> 的概率变成掩码。</p>
+<h4 id="吸收态掩码过程与条件保留率"><a href="#吸收态掩码过程与条件保留率" class="headerlink" title="吸收态掩码过程与条件保留率"></a>吸收态掩码过程与条件保留率</h4><p>MDLM 令 <script type="math/tex">\boldsymbol\pi=\mathbf m</script>，也就是重抽时必定得到 <code>[MASK]</code>。如果 <script type="math/tex">z_s=m</script>，保留和重抽都会得到 <script type="math/tex">m</script>，所以 <script type="math/tex">q(z_t=m\mid z_s=m)=1</script>，称 <script type="math/tex">m</script> 为<strong>吸收态</strong>。如果 <script type="math/tex">z_s=x</script> 还可见，那么到 <script type="math/tex">t</script> 只有两种结果，以 <script type="math/tex">\alpha_{t\mid s}</script> 的概率保留原 token，以 <script type="math/tex">1-\alpha_{t\mid s}</script> 的概率变成掩码。</p>
 <p>从干净 token <script type="math/tex">x</script> 出发，到 <script type="math/tex">s</script> 仍可见的概率是 <script type="math/tex">\alpha_s</script>。要到 <script type="math/tex">t</script> 仍可见，必须先到 <script type="math/tex">s</script> 仍可见，然后在 <script type="math/tex">s\to t</script> 继续保留。因此 <script type="math/tex">\alpha_t=\alpha_s\alpha_{t\mid s}</script>。从条件概率也能读出这个比值。因为到 <script type="math/tex">t</script> 仍可见一定意味着到 <script type="math/tex">s</script> 仍可见，两者同时发生的概率就是 <script type="math/tex">\alpha_t</script>。把它除以到 <script type="math/tex">s</script> 仍可见的概率 <script type="math/tex">\alpha_s</script>，便得到 <script type="math/tex">\alpha_{t\mid s}=\alpha_t/\alpha_s</script>。</p>
 <p>例如 <script type="math/tex">\alpha_s=0.8</script>、<script type="math/tex">\alpha_t=0.6</script>，则 <script type="math/tex">\alpha_{t\mid s}=0.75</script>。从干净 token 出发，经过 <script type="math/tex">s</script> 到达 <script type="math/tex">t</script> 一共有三条概率非零的路径。</p>
 <table>
@@ -348,7 +348,7 @@ q(\mathbf{z}_t\mid\mathbf{x})=\operatorname{Cat}\!\left(
 <figure class="highlight python"><figcaption><span>Diffusion.q_xt</span></figcaption><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">def</span> <span class="title function_">q_xt</span>(<span class="params">self, x, move_chance</span>):</span><br><span class="line">    uniform = torch.rand(x.shape, device=x.device)</span><br><span class="line">    is_masked = uniform &lt; move_chance</span><br><span class="line">    <span class="keyword">return</span> torch.where(is_masked, <span class="variable language_">self</span>.mask_index, x)</span><br></pre></td></tr></table></figure>
 
 <p><code>x</code> 是干净 token ID 张量，形状为 <code>[B, L]</code>。<code>move_chance</code> 是每条序列的 <script type="math/tex">1-\alpha_t</script>，形状为 <code>[B, 1]</code>，比较时沿位置轴广播。<code>self.mask_index</code> 是 <script type="math/tex">m</script> 的词表 ID。返回的 <code>[B, L]</code> 整数张量就是 <script type="math/tex">\mathbf{z}_t^{1:L}</script>。</p>
-<h2 id="2-用贝叶斯公式求真后验"><a href="#2-用贝叶斯公式求真后验" class="headerlink" title="2. 用贝叶斯公式求真后验"></a>2. 用贝叶斯公式求真后验</h2><p>训练时 <script type="math/tex">x</script> 已知。给定 <script type="math/tex">z_t</script>，用贝叶斯公式计算较早时刻 <script type="math/tex">z_s</script> 取候选类别 <script type="math/tex">j</script> 的概率。前向过程的马尔可夫性质让分子可以去掉似然条件里的 <script type="math/tex">x</script>。</p>
+<h2 id="2-真实逆向后验的贝叶斯推导"><a href="#2-真实逆向后验的贝叶斯推导" class="headerlink" title="2. 真实逆向后验的贝叶斯推导"></a>2. 真实逆向后验的贝叶斯推导</h2><p>训练时 <script type="math/tex">x</script> 已知。给定 <script type="math/tex">z_t</script>，用贝叶斯公式计算较早时刻 <script type="math/tex">z_s</script> 取候选类别 <script type="math/tex">j</script> 的概率。前向过程的马尔可夫性质让分子可以去掉似然条件里的 <script type="math/tex">x</script>。</p>
 <script type="math/tex; mode=display">
 \begin{aligned}
 q(z_s=j\mid z_t,x)
@@ -376,7 +376,7 @@ q(z_s=j\mid z_t,x)
 \end{aligned}
 </script>
 <p>这里只对 <script type="math/tex">q(z_t\mid x)>0</script> 的观察取条件概率。</p>
-<h3 id="情况一：当前能看到原-token"><a href="#情况一：当前能看到原-token" class="headerlink" title="情况一：当前能看到原 token"></a>情况一：当前能看到原 token</h3><p>取 <script type="math/tex">\boldsymbol\pi=\mathbf m,\ \mathbf z_t=\mathbf x</script>。由于 <script type="math/tex">x\ne m</script>，有 <script type="math/tex">\mathbf x^\top\mathbf m=0</script>、<script type="math/tex">\mathbf x\odot\mathbf m=\mathbf 0</script>，同时 <script type="math/tex">\mathbf x\odot\mathbf x=\mathbf x</script>。于是</p>
+<h3 id="可见状态的真实后验"><a href="#可见状态的真实后验" class="headerlink" title="可见状态的真实后验"></a>可见状态的真实后验</h3><p>取 <script type="math/tex">\boldsymbol\pi=\mathbf m,\ \mathbf z_t=\mathbf x</script>。由于 <script type="math/tex">x\ne m</script>，有 <script type="math/tex">\mathbf x^\top\mathbf m=0</script>、<script type="math/tex">\mathbf x\odot\mathbf m=\mathbf 0</script>，同时 <script type="math/tex">\mathbf x\odot\mathbf x=\mathbf x</script>。于是</p>
 <script type="math/tex; mode=display">
 \begin{aligned}
 \mathbf q_{s\mid t}
@@ -387,7 +387,7 @@ q(z_s=j\mid z_t,x)
 \end{aligned}
 </script>
 <p>最后一步用到 <script type="math/tex">\alpha_{t\mid s}\alpha_s=\alpha_t</script>。前向一旦被掩码就不会恢复，所以当前看得见，过去也一定看得见。</p>
-<h3 id="情况二：当前是掩码"><a href="#情况二：当前是掩码" class="headerlink" title="情况二：当前是掩码"></a>情况二：当前是掩码</h3><p>取 <script type="math/tex">\mathbf z_t=\mathbf m</script>。分母是 <script type="math/tex">1-\alpha_t</script>，因为 <script type="math/tex">\mathbf m^\top\mathbf x=0</script>、<script type="math/tex">\mathbf m^\top\mathbf m=1</script>。逐项展开分子时，用到 <script type="math/tex">\mathbf 1\odot\mathbf x=\mathbf x</script> 与 <script type="math/tex">\mathbf 1\odot\mathbf m=\mathbf m</script>。</p>
+<h3 id="掩码状态的真实后验"><a href="#掩码状态的真实后验" class="headerlink" title="掩码状态的真实后验"></a>掩码状态的真实后验</h3><p>取 <script type="math/tex">\mathbf z_t=\mathbf m</script>。分母是 <script type="math/tex">1-\alpha_t</script>，因为 <script type="math/tex">\mathbf m^\top\mathbf x=0</script>、<script type="math/tex">\mathbf m^\top\mathbf m=1</script>。逐项展开分子时，用到 <script type="math/tex">\mathbf 1\odot\mathbf x=\mathbf x</script> 与 <script type="math/tex">\mathbf 1\odot\mathbf m=\mathbf m</script>。</p>
 <script type="math/tex; mode=display">
 \begin{aligned}
 (\alpha_{t\mid s}\mathbf m+(1-\alpha_{t\mid s})\mathbf 1)
@@ -407,37 +407,204 @@ q(z_s=j\mid z_t,x)
 \end{aligned}
 </script>
 <p><script type="math/tex">\alpha_s-\alpha_t</script> 是第一次被盖住发生在 <script type="math/tex">(s,t]</script> 的概率。除以「到 <script type="math/tex">t</script> 已被盖住」的概率 <script type="math/tex">1-\alpha_t</script>，就是「到 <script type="math/tex">s</script> 还没被盖住」的条件概率。例如 <script type="math/tex">1-\alpha_s=0.3,\ 1-\alpha_t=0.6</script> 时，当前掩码有一半概率在 <script type="math/tex">s</script> 已经可见。</p>
-<h2 id="3-把真后验变成可采样的模型"><a href="#3-把真后验变成可采样的模型" class="headerlink" title="3. 把真后验变成可采样的模型"></a>3. 把真后验变成可采样的模型</h2><h3 id="一般的代入式参数化"><a href="#一般的代入式参数化" class="headerlink" title="一般的代入式参数化"></a>一般的代入式参数化</h3><p>生成时未知 <script type="math/tex">\mathbf{x}</script>。去噪网络输出干净 token 的概率向量 <script type="math/tex">\mathbf{x}_\theta(\mathbf{z}_t,t)</script>，以下简写为 <script type="math/tex">\mathbf{x}_\theta</script>。把它代入真后验中 <script type="math/tex">\mathbf{x}</script> 的位置，就得到模型后验。</p>
+<h2 id="3-逆向模型的参数化：一般形式与-SUBS-约束"><a href="#3-逆向模型的参数化：一般形式与-SUBS-约束" class="headerlink" title="3. 逆向模型的参数化：一般形式与 SUBS 约束"></a>3. 逆向模型的参数化：一般形式与 SUBS 约束</h2><p>第 2 节求出的 <script type="math/tex">q(\mathbf z_s\mid\mathbf z_t,\mathbf x)</script> 依赖干净 token <script type="math/tex">\mathbf x</script>。训练时它已知，生成时却未知，因此还需要构造仅依赖当前带噪输入的逆向模型 <script type="math/tex">p_\theta(\mathbf z_s\mid\mathbf z_t)</script>。本节按论文附录 A.1.3、A.2.2 <a href="#%E5%8F%82%E8%80%83%E6%96%87%E7%8C%AE">[1]</a>，先推导一般的代入式参数化，再说明 SUBS 如何约束网络输出并简化逆向分布。</p>
+<h3 id="3-1-用网络预测参数化逆向分布"><a href="#3-1-用网络预测参数化逆向分布" class="headerlink" title="3.1 用网络预测参数化逆向分布"></a>3.1 用网络预测参数化逆向分布</h3><p>去噪网络输出概率向量 <script type="math/tex">\mathbf x_\theta(\mathbf z_t,t)</script>，以下简写为 <script type="math/tex">\mathbf x_\theta</script>。它满足</p>
 <script type="math/tex; mode=display">
-p_\theta(\mathbf{z}_s\mid\mathbf{z}_t)
-=\operatorname{Cat}\!\left(\mathbf{z}_s;\
-\frac{(Q_{t\mid s}\mathbf z_t)\odot(Q_s^\top\mathbf{x}_\theta)}
-{\mathbf z_t^\top Q_t^\top\mathbf{x}_\theta}\right).
+[\mathbf x_\theta]_j\ge0,\qquad
+\mathbf 1^\top\mathbf x_\theta=\sum_j[\mathbf x_\theta]_j=1.
 </script>
-<p>在序列模型中，每个位置的预测都由整条 <script type="math/tex">\mathbf{z}_t^{1:L}</script> 决定。第 <script type="math/tex">j</script> 个分量 <script type="math/tex">[\mathbf{x}_\theta]_j</script> 是给候选 token <script type="math/tex">j</script> 的概率。与 one-hot 向量 <script type="math/tex">\mathbf{x}</script> 做内积，就取出真实 token 的概率 <script type="math/tex">\langle\mathbf{x}_\theta,\mathbf{x}\rangle</script>。</p>
-<p>若 <script type="math/tex">z_t=x\ne m</script>，则 <script type="math/tex">Q_{t\mid s}\mathbf x=\alpha_{t\mid s}\mathbf x</script>。由于 <script type="math/tex">\mathbf x\odot\mathbf{x}_\theta=\langle\mathbf{x}_\theta,\mathbf{x}\rangle\mathbf x</script>，分子为 <script type="math/tex">\alpha_{t\mid s}\alpha_s\langle\mathbf{x}_\theta,\mathbf{x}\rangle\mathbf x</script>，分母为 <script type="math/tex">\alpha_t\langle\mathbf{x}_\theta,\mathbf{x}\rangle</script>。在分母为正时，约掉公共因子后，模型后验就是 <script type="math/tex">\operatorname{Cat}(\mathbf{z}_s;\mathbf{x})</script>。所以<strong>逆向转移</strong>已经保证可见位置保持原样。后面的 RB1 会把同样的约束施加在<strong>网络输出 <script type="math/tex">\mathbf{x}_\theta</script></strong> 上。</p>
-<p>若 <script type="math/tex">z_t=m</script>，用 <script type="math/tex">D_u=1-\alpha_u+\alpha_u\langle\mathbf{x}_\theta,\mathbf{m}\rangle</script> 收拢反复出现的归一化项。同一份网络输出用于 <script type="math/tex">D_s,D_t</script>。对于普通类别 <script type="math/tex">j\ne m</script>，分子的两因子是 <script type="math/tex">1-\alpha_{t\mid s}</script> 与 <script type="math/tex">\alpha_s[\mathbf{x}_\theta]_j</script>，乘积为 <script type="math/tex">(\alpha_s-\alpha_t)[\mathbf{x}_\theta]_j</script>。对类别 <script type="math/tex">m</script>，第一因子为 <script type="math/tex">\alpha_{t\mid s}+(1-\alpha_{t\mid s})=1</script>，第二因子为 <script type="math/tex">D_s</script>。所以</p>
+<p><script type="math/tex">[\mathbf x_\theta]_j</script> 表示模型预测干净 token 为类别 <script type="math/tex">j</script> 的概率。若真实类别为 <script type="math/tex">x</script>，其 one-hot 向量为 <script type="math/tex">\mathbf x</script>，则 <script type="math/tex">\langle\mathbf x_\theta,\mathbf x\rangle=[\mathbf x_\theta]_x</script>。在序列模型中，这一预测实际依赖整条带噪序列 <script type="math/tex">\mathbf z_t^{1:L}</script>，下面仍只写一个位置。</p>
+<p>此处先不施加 SUBS 约束，所以 <script type="math/tex">\mathbf x_\theta</script> 通常不是 one-hot 向量，也尚未要求 <script type="math/tex">\langle\mathbf x_\theta,\mathbf m\rangle=0</script>。因此，第 2 节对真实干净 token 使用的 <script type="math/tex">\mathbf x\odot\mathbf m=\mathbf0</script> 等恒等式，不能直接用于 <script type="math/tex">\mathbf x_\theta</script>。需要从尚未利用这些恒等式的一般后验公式出发，把其中的 <script type="math/tex">\mathbf x</script> 替换为 <script type="math/tex">\mathbf x_\theta</script>：</p>
 <script type="math/tex; mode=display">
-p_\theta(z_s=j\mid z_t=m)=
+\begin{aligned}
+p_\theta(\mathbf z_s\mid\mathbf z_t)
+&=\operatorname{Cat}(\mathbf z_s;\mathbf p_{s\mid t}),\\
+\mathbf p_{s\mid t}
+&=\frac{(Q_{t\mid s}\mathbf z_t)\odot(Q_s^\top\mathbf x_\theta)}
+{\mathbf z_t^\top Q_t^\top\mathbf x_\theta}\\
+&=\frac{
+\big[\alpha_{t\mid s}\mathbf z_t
+ +(1-\alpha_{t\mid s})\mathbf1(\mathbf m^\top\mathbf z_t)\big]
+\odot\big[\alpha_s\mathbf x_\theta+(1-\alpha_s)\mathbf m\big]
+}{\alpha_t\langle\mathbf z_t,\mathbf x_\theta\rangle
+ +(1-\alpha_t)\langle\mathbf z_t,\mathbf m\rangle}.
+\end{aligned}
+</script>
+<p>这里 <script type="math/tex">\mathbf p_{s\mid t}</script> 是要推导的整列逆向概率。第一因子列出各个候选 <script type="math/tex">z_s</script> 转到已观察状态 <script type="math/tex">z_t</script> 的前向似然；第二因子是将预测分布按前向过程传播到 <script type="math/tex">s</script> 后得到的概率；分母将它们的乘积归一化。这是一个模型分布的定义。当网络预测完全正确时，它恢复对应的真实后验；一般情况下需要区分这两个分布。以下在分母为正、<script type="math/tex">\alpha_s>0</script> 时展开两种情况。</p>
+<h3 id="3-2-可见状态：逆向分布退化为确定性复制"><a href="#3-2-可见状态：逆向分布退化为确定性复制" class="headerlink" title="3.2 可见状态：逆向分布退化为确定性复制"></a>3.2 可见状态：逆向分布退化为确定性复制</h3><p>当前状态未被掩码，即 <script type="math/tex">z_t=x\ne m</script>。沿前向轨迹，未被替换的 token 就是原 token；生成时也可以把下面的 <script type="math/tex">x</script> 理解为当前观察到的任意普通类别，无需额外知道干净答案。</p>
+<h4 id="前向似然因子与分母"><a href="#前向似然因子与分母" class="headerlink" title="前向似然因子与分母"></a>前向似然因子与分母</h4><p>因为 <script type="math/tex">\mathbf m^\top\mathbf x=0</script>，第一因子变为</p>
+<script type="math/tex; mode=display">
+\begin{aligned}
+Q_{t\mid s}\mathbf x
+&=\alpha_{t\mid s}\mathbf x
+ +(1-\alpha_{t\mid s})\mathbf1(\mathbf m^\top\mathbf x)\\
+&=\alpha_{t\mid s}\mathbf x.
+\end{aligned}
+</script>
+<p>这意味着：候选 <script type="math/tex">z_s</script> 只有等于当前可见类别 <script type="math/tex">x</script>，才可能在前向过程后仍得到 <script type="math/tex">z_t=x</script>；从掩码或其他普通类别都不可能转到 <script type="math/tex">x</script>。分母则为</p>
+<script type="math/tex; mode=display">
+\begin{aligned}
+\mathbf x^\top Q_t^\top\mathbf x_\theta
+&=\mathbf x^\top\big[\alpha_t\mathbf x_\theta+(1-\alpha_t)\mathbf m\big]\\
+&=\alpha_t\langle\mathbf x_\theta,\mathbf x\rangle.
+\end{aligned}
+</script>
+<h4 id="分子的逐项展开与约分"><a href="#分子的逐项展开与约分" class="headerlink" title="分子的逐项展开与约分"></a>分子的逐项展开与约分</h4><p>第二因子仍为 <script type="math/tex">Q_s^\top\mathbf x_\theta=\alpha_s\mathbf x_\theta+(1-\alpha_s)\mathbf m</script>。因此分子为</p>
+<script type="math/tex; mode=display">
+\begin{aligned}
+&(Q_{t\mid s}\mathbf x)\odot(Q_s^\top\mathbf x_\theta)\\
+&\quad=\alpha_{t\mid s}\mathbf x\odot
+ \big[\alpha_s\mathbf x_\theta+(1-\alpha_s)\mathbf m\big]\\
+&\quad=\alpha_{t\mid s}\alpha_s(\mathbf x\odot\mathbf x_\theta)
+ +\alpha_{t\mid s}(1-\alpha_s)(\mathbf x\odot\mathbf m)\\
+&\quad=\alpha_{t\mid s}\alpha_s
+ \langle\mathbf x_\theta,\mathbf x\rangle\mathbf x\\
+&\quad=\alpha_t\langle\mathbf x_\theta,\mathbf x\rangle\mathbf x.
+\end{aligned}
+</script>
+<p>倒数第二步用了两个不同的性质：<script type="math/tex">\mathbf x\odot\mathbf m=\mathbf0</script> 消去掩码项；<script type="math/tex">\mathbf x\odot\mathbf x_\theta=\langle\mathbf x_\theta,\mathbf x\rangle\mathbf x</script> 则来自 one-hot 向量只保留类别 <script type="math/tex">x</script> 上的分量。最后一步用了 <script type="math/tex">\alpha_{t\mid s}\alpha_s=\alpha_t</script>。代回后得到</p>
+<script type="math/tex; mode=display">
+\begin{aligned}
+\mathbf p_{s\mid t}
+&=\frac{\alpha_t\langle\mathbf x_\theta,\mathbf x\rangle\mathbf x}
+{\alpha_t\langle\mathbf x_\theta,\mathbf x\rangle}
+=\mathbf x.
+\end{aligned}
+</script>
+<script type="math/tex; mode=display">
+\boxed{p_\theta(\mathbf z_s\mid\mathbf z_t=\mathbf x)
+=\operatorname{Cat}(\mathbf z_s;\mathbf x).}
+</script>
+<p>即 <script type="math/tex">p_\theta(z_s=x\mid z_t=x)=1</script>，其他类别的概率为零。即使网络给当前类别的概率不足 1，归一化后逆向转移仍必定复制它。这个结论要求约分前的分母为正；实际实现直接为可见状态定义复制分支，也避免在零概率端点计算这个比值。</p>
+<p>这里证明的是<strong>逆向分布</strong>集中在当前类别，并未证明<strong>网络输出</strong>本身满足 <script type="math/tex">\mathbf x_\theta=\mathbf x</script>。后面的 RB1 还要显式设置后一性质，才能使可见位置的预测对数概率也等于零。</p>
+<h3 id="3-3-掩码状态：普通类别与掩码类别的逆向概率"><a href="#3-3-掩码状态：普通类别与掩码类别的逆向概率" class="headerlink" title="3.3 掩码状态：普通类别与掩码类别的逆向概率"></a>3.3 掩码状态：普通类别与掩码类别的逆向概率</h3><p>现在令 <script type="math/tex">\mathbf z_t=\mathbf m</script>。当前 token 的内容已不可见，逆向分布需要在所有普通类别以及继续保持掩码之间分配概率。</p>
+<h4 id="两个分子因子与归一化分母"><a href="#两个分子因子与归一化分母" class="headerlink" title="两个分子因子与归一化分母"></a>两个分子因子与归一化分母</h4><p>利用 <script type="math/tex">\mathbf m^\top\mathbf m=1</script> 和 <script type="math/tex">\mathbf1^\top\mathbf x_\theta=1</script>，两个因子分别为</p>
+<script type="math/tex; mode=display">
+\begin{aligned}
+Q_{t\mid s}\mathbf m
+&=\alpha_{t\mid s}\mathbf m+(1-\alpha_{t\mid s})\mathbf1,\\
+Q_s^\top\mathbf x_\theta
+&=\alpha_s\mathbf x_\theta+(1-\alpha_s)\mathbf m.
+\end{aligned}
+</script>
+<p>第一因子在普通类别 <script type="math/tex">j\ne m</script> 上为 <script type="math/tex">1-\alpha_{t\mid s}</script>，表示从该类别变成掩码的概率；在掩码类别上为 <script type="math/tex">\alpha_{t\mid s}+(1-\alpha_{t\mid s})=1</script>，因为掩码是吸收态。分母逐项计算为</p>
+<script type="math/tex; mode=display">
+\begin{aligned}
+\mathbf m^\top Q_t^\top\mathbf x_\theta
+&=\mathbf m^\top\big[\alpha_t\mathbf x_\theta+(1-\alpha_t)\mathbf m\big]\\
+&=\alpha_t\langle\mathbf x_\theta,\mathbf m\rangle+(1-\alpha_t).
+\end{aligned}
+</script>
+<p>与真实后验的分母 <script type="math/tex">1-\alpha_t</script> 相比，这里多出 <script type="math/tex">\alpha_t\langle\mathbf x_\theta,\mathbf m\rangle</script>：一般网络输出可能给“干净 token 是掩码”分配非零概率，这部分质量经过前向过程后仍然是掩码。SUBS 的零掩码概率约束正是要排除这种预测。</p>
+<h4 id="分子的四项展开与同类项合并"><a href="#分子的四项展开与同类项合并" class="headerlink" title="分子的四项展开与同类项合并"></a>分子的四项展开与同类项合并</h4><p>将两个因子相乘，不省略中间的交叉项：</p>
+<script type="math/tex; mode=display">
+\begin{aligned}
+&(Q_{t\mid s}\mathbf m)\odot(Q_s^\top\mathbf x_\theta)\\
+&\quad=\big[\alpha_{t\mid s}\mathbf m+(1-\alpha_{t\mid s})\mathbf1\big]
+ \odot\big[\alpha_s\mathbf x_\theta+(1-\alpha_s)\mathbf m\big]\\
+&\quad=\alpha_{t\mid s}\alpha_s(\mathbf m\odot\mathbf x_\theta)
+ +\alpha_{t\mid s}(1-\alpha_s)(\mathbf m\odot\mathbf m)\\
+&\qquad +(1-\alpha_{t\mid s})\alpha_s(\mathbf1\odot\mathbf x_\theta)
+ +(1-\alpha_{t\mid s})(1-\alpha_s)(\mathbf1\odot\mathbf m)\\
+&\quad=\alpha_t\langle\mathbf x_\theta,\mathbf m\rangle\mathbf m
+ +\alpha_{t\mid s}(1-\alpha_s)\mathbf m\\
+&\qquad +(\alpha_s-\alpha_t)\mathbf x_\theta
+ +(1-\alpha_{t\mid s})(1-\alpha_s)\mathbf m\\
+&\quad=(\alpha_s-\alpha_t)\mathbf x_\theta
+ +\big[1-\alpha_s+\alpha_t\langle\mathbf x_\theta,\mathbf m\rangle\big]\mathbf m.
+\end{aligned}
+</script>
+<p>其中，<script type="math/tex">\mathbf m\odot\mathbf x_\theta=\langle\mathbf x_\theta,\mathbf m\rangle\mathbf m</script>，<script type="math/tex">\mathbf m\odot\mathbf m=\mathbf m</script>，而与 <script type="math/tex">\mathbf1</script> 的逐元素乘积不改变向量。第二、第四项的掩码系数相加得到 <script type="math/tex">(1-\alpha_s)[\alpha_{t\mid s}+1-\alpha_{t\mid s}]=1-\alpha_s</script>；第三项用了 <script type="math/tex">(1-\alpha_{t\mid s})\alpha_s=\alpha_s-\alpha_t</script>。所以完整分布为</p>
+<script type="math/tex; mode=display">
+\boxed{
+p_\theta(\mathbf z_s\mid\mathbf z_t=\mathbf m)
+=\operatorname{Cat}\!\left(\mathbf z_s;
+\frac{(\alpha_s-\alpha_t)\mathbf x_\theta
+ +[1-\alpha_s+\alpha_t\langle\mathbf x_\theta,\mathbf m\rangle]\mathbf m}
+{1-\alpha_t+\alpha_t\langle\mathbf x_\theta,\mathbf m\rangle}
+\right).
+}
+</script>
+<h4 id="从向量分布读取各类别概率"><a href="#从向量分布读取各类别概率" class="headerlink" title="从向量分布读取各类别概率"></a>从向量分布读取各类别概率</h4><p>对普通类别 <script type="math/tex">j\ne m</script>，<script type="math/tex">\mathbf m</script> 的第 <script type="math/tex">j</script> 个分量为零，因此只有第一项贡献：</p>
+<script type="math/tex; mode=display">
+\boxed{
+p_\theta(z_s=j\mid z_t=m)
+=\frac{(\alpha_s-\alpha_t)[\mathbf x_\theta]_j}
+{1-\alpha_t+\alpha_t\langle\mathbf x_\theta,\mathbf m\rangle},\qquad j\ne m.
+}
+</script>
+<p>对掩码类别，第一项也有贡献，因为此时还没有要求 <script type="math/tex">[\mathbf x_\theta]_m=0</script>。两项相加后，分子中的系数由 <script type="math/tex">\alpha_t</script> 变成 <script type="math/tex">\alpha_s</script>：</p>
+<script type="math/tex; mode=display">
+\begin{aligned}
+p_\theta(z_s=m\mid z_t=m)
+&=\frac{(\alpha_s-\alpha_t)\langle\mathbf x_\theta,\mathbf m\rangle
+ +1-\alpha_s+\alpha_t\langle\mathbf x_\theta,\mathbf m\rangle}
+{1-\alpha_t+\alpha_t\langle\mathbf x_\theta,\mathbf m\rangle}\\
+&=\boxed{\frac{1-\alpha_s+\alpha_s\langle\mathbf x_\theta,\mathbf m\rangle}
+{1-\alpha_t+\alpha_t\langle\mathbf x_\theta,\mathbf m\rangle}}.
+\end{aligned}
+</script>
+<p>对所有类别求和，验证这些概率已经归一化。普通类别的预测概率之和是 <script type="math/tex">1-\langle\mathbf x_\theta,\mathbf m\rangle</script>，故</p>
+<script type="math/tex; mode=display">
+\begin{aligned}
+\sum_jp_\theta(z_s=j\mid z_t=m)
+&=\frac{(\alpha_s-\alpha_t)(1-\langle\mathbf x_\theta,\mathbf m\rangle)
+ +1-\alpha_s+\alpha_s\langle\mathbf x_\theta,\mathbf m\rangle}
+{1-\alpha_t+\alpha_t\langle\mathbf x_\theta,\mathbf m\rangle}\\
+&=\frac{1-\alpha_t+\alpha_t\langle\mathbf x_\theta,\mathbf m\rangle}
+{1-\alpha_t+\alpha_t\langle\mathbf x_\theta,\mathbf m\rangle}=1.
+\end{aligned}
+</script>
+<p>当网络预测完全正确，即 <script type="math/tex">\mathbf x_\theta=\mathbf x</script> 时，<script type="math/tex">\langle\mathbf x_\theta,\mathbf m\rangle=0</script>，模型仅在 <script type="math/tex">x,m</script> 两类上有概率，分别为 <script type="math/tex">(\alpha_s-\alpha_t)/(1-\alpha_t)</script> 与 <script type="math/tex">(1-\alpha_s)/(1-\alpha_t)</script>，恰好恢复第 2 节的真实后验。</p>
+<h4 id="后续-KL-推导使用的两个缩写"><a href="#后续-KL-推导使用的两个缩写" class="headerlink" title="后续 KL 推导使用的两个缩写"></a>后续 KL 推导使用的两个缩写</h4><p>上面的推导无需引入新符号。为避免第 4 节的对数比反复嵌套长分式，后文仅用以下两个缩写：</p>
+<script type="math/tex; mode=display">
+\begin{aligned}
+D_t&=1-\alpha_t+\alpha_t\langle\mathbf x_\theta(\mathbf m,t),\mathbf m\rangle,\\
+D_s&=1-\alpha_s+\alpha_s\langle\mathbf x_\theta(\mathbf m,t),\mathbf m\rangle.
+\end{aligned}
+</script>
+<p><script type="math/tex">D_t</script> 是上面模型逆向分布的归一化分母；<script type="math/tex">D_s</script> 是“逆向后仍为掩码”这一概率的分子，因此该概率可简写为 <script type="math/tex">D_s/D_t</script>。它们都使用<strong>当前时刻 <script type="math/tex">t</script> 的同一份网络输出</strong>；下标 <script type="math/tex">s</script> 只表示使用系数 <script type="math/tex">\alpha_s</script>，不表示在 <script type="math/tex">s</script> 再运行一次网络。也可以将它们理解为：固定当前预测分布，把它分别按前向过程传播到 <script type="math/tex">t</script>、<script type="math/tex">s</script>，所得到的掩码概率。它们并非额外的损失、超参数，也不等同于给定真实干净 token 后的掩码概率 <script type="math/tex">1-\alpha_t,1-\alpha_s</script>。</p>
+<p>于是第 4 节会使用</p>
+<script type="math/tex; mode=display">
+p_\theta(z_s=x\mid z_t=m)
+=\frac{(\alpha_s-\alpha_t)\langle\mathbf x_\theta,\mathbf x\rangle}{D_t},
+\qquad
+p_\theta(z_s=m\mid z_t=m)=\frac{D_s}{D_t}.
+</script>
+<h3 id="3-4-SUBS-约束及逆向分布的简化"><a href="#3-4-SUBS-约束及逆向分布的简化" class="headerlink" title="3.4 SUBS 约束及逆向分布的简化"></a>3.4 SUBS 约束及逆向分布的简化</h3><p>一般形式允许网络预测掩码，也允许可见位置的网络输出偏离当前 token。SUBS 通过替换网络输出，分别排除这两种情况。</p>
+<p><strong>RB2：干净预测的掩码概率为零。</strong> 令 <script type="math/tex">\langle\mathbf x_\theta,\mathbf m\rangle=0</script>。将它代入 3.3 节的完整分布，掩码概率带来的附加项消失，<script type="math/tex">D_t=1-\alpha_t</script>、<script type="math/tex">D_s=1-\alpha_s</script>，因此</p>
+<script type="math/tex; mode=display">
+\begin{aligned}
+p_\theta(\mathbf z_s\mid\mathbf z_t=\mathbf m)
+&=\operatorname{Cat}\!\left(\mathbf z_s;
+\frac{(\alpha_s-\alpha_t)\mathbf x_\theta+(1-\alpha_s)\mathbf m}{1-\alpha_t}\right)\\
+&=\operatorname{Cat}\!\left(\mathbf z_s;
+\beta_{s,t}\mathbf x_\theta+(1-\beta_{s,t})\mathbf m\right).
+\end{aligned}
+</script>
+<p>这时可先以 <script type="math/tex">\beta_{s,t}</script> 决定是否揭开掩码；若揭开，再从普通 token 的预测分布 <script type="math/tex">\mathbf x_\theta</script> 采样。RB2 限制的是<strong>干净预测</strong>，逆向中间状态仍可保持掩码，其概率为 <script type="math/tex">1-\beta_{s,t}</script>。</p>
+<p><strong>RB1：可见位置的预测直接复制输入。</strong> 若 <script type="math/tex">z_t\ne m</script>，令 <script type="math/tex">\mathbf x_\theta=\mathbf z_t</script>。3.2 节已经证明逆向转移必定复制可见 token；RB1 进一步让网络输出也集中在该 token 上。于是该位置真实 token 的预测对数概率为 <script type="math/tex">\log1=0</script>，这将用于第 4 节去掉训练目标中的掩码指示函数。</p>
+<p>结合两种当前状态，SUBS 的逆向模型最终写为</p>
+<script type="math/tex; mode=display">
+\boxed{
+p_\theta(\mathbf z_s\mid\mathbf z_t)=
 \begin{cases}
-(\alpha_s-\alpha_t)[\mathbf{x}_\theta]_j/D_t,&j\ne m,\\
-D_s/D_t,&j=m .
+\operatorname{Cat}(\mathbf z_s;\mathbf z_t),&\mathbf z_t\ne\mathbf m,\\
+\operatorname{Cat}\!\left(\mathbf z_s;
+\dfrac{(\alpha_s-\alpha_t)\mathbf x_\theta+(1-\alpha_s)\mathbf m}{1-\alpha_t}\right),
+&\mathbf z_t=\mathbf m.
 \end{cases}
+}
 </script>
-<p>检验归一化时，分子之和是 <script type="math/tex">(\alpha_s-\alpha_t)(1-\langle\mathbf{x}_\theta,\mathbf{m}\rangle)+D_s=\alpha_s-\alpha_t+(1-\alpha_s)+\alpha_t \langle\mathbf{x}_\theta,\mathbf{m}\rangle=(1-\alpha_t)+\alpha_t \langle\mathbf{x}_\theta,\mathbf{m}\rangle=D_t</script>。</p>
-<h3 id="SUBS-的两个约束"><a href="#SUBS-的两个约束" class="headerlink" title="SUBS 的两个约束"></a>SUBS 的两个约束</h3><ul>
-<li><strong>RB2，干净预测给掩码零概率。</strong> 令 <script type="math/tex">\langle\mathbf{x}_\theta,\mathbf{m}\rangle=0</script>，于是 <script type="math/tex">D_u=(1-\alpha_u)</script>。掩码位置的逆向核简化为 <script type="math/tex">\beta_{s,t}\mathbf{x}_\theta+(1-\beta_{s,t})\mathbf m</script>。先以 <script type="math/tex">\beta_{s,t}</script> 决定是否揭开，再从 <script type="math/tex">\mathbf{x}_\theta</script> 选择揭开的词。</li>
-<li><strong>RB1，直接带过可见 token。</strong> 遇到 <script type="math/tex">z_t\ne m</script>，令 <script type="math/tex">\mathbf{x}_\theta=\mathbf z_t</script>。可见位置的词表概率变成点质量，正确 token 的对数概率是 <script type="math/tex">\log 1=0</script>。</li>
-</ul>
-<p>RB2 限制的是干净预测。在逆向过程的中间时刻，掩码仍可保留，概率由 <script type="math/tex">1-\beta_{s,t}</script> 决定。</p>
+<p>代码通过修改词表维度的 logit 和对数概率实现上述两个输出约束：</p>
 <figure class="highlight python"><figcaption><span>Diffusion._subs_parameterization</span></figcaption><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">def</span> <span class="title function_">_subs_parameterization</span>(<span class="params">self, logits, xt</span>):</span><br><span class="line">    logits = logits.clone()</span><br><span class="line">    logits[..., <span class="variable language_">self</span>.mask_index] += <span class="variable language_">self</span>.neg_infinity</span><br><span class="line">    log_probs = logits - logits.logsumexp(dim=-<span class="number">1</span>, keepdim=<span class="literal">True</span>)</span><br><span class="line"></span><br><span class="line">    visible = xt != <span class="variable language_">self</span>.mask_index</span><br><span class="line">    log_probs[visible] = <span class="variable language_">self</span>.neg_infinity</span><br><span class="line">    log_probs[visible, xt[visible]] = <span class="number">0.0</span></span><br><span class="line">    <span class="keyword">return</span> log_probs</span><br></pre></td></tr></table></figure>
 
 <p><code>logits</code> 是去噪主干输出的 <code>[B, L, K]</code> 未归一化分数，<script type="math/tex">K</script> 含掩码类别。<code>xt</code> 是 <code>[B, L]</code> 的当前 token ID。先把掩码的 logit 压低，再沿词表轴减去 <code>logsumexp</code>，得到归一化对数概率。随后将可见位置整行改写成点质量的对数形式。返回 <code>[B, L, K]</code> 的 <script type="math/tex">\log\mathbf{x}_\theta</script>。官方用 <code>-1_000_000.0</code> 近似 <script type="math/tex">-\infty</script>，教学版先复制 <code>logits</code> 以便保留调用方输入。</p>
-<h3 id="反向采样如何使用这两个概率"><a href="#反向采样如何使用这两个概率" class="headerlink" title="反向采样如何使用这两个概率"></a>反向采样如何使用这两个概率</h3><p>在掩码位置，给各普通 token 分配未归一化权重 <script type="math/tex">(\alpha_s-\alpha_t)[\mathbf{x}_\theta]_j</script>，给 <script type="math/tex">m</script> 分配权重 <script type="math/tex">1-\alpha_s</script>。这些权重之和为 <script type="math/tex">1-\alpha_t</script>，归一化后正好是 SUBS 的逆向核。同一位置所有候选共享一个分母，官方的分类采样函数使用按比例取样的权重，可以直接省略这个分母。可见位置直接复制。</p>
+<h3 id="3-5-SUBS-逆向分布的采样实现"><a href="#3-5-SUBS-逆向分布的采样实现" class="headerlink" title="3.5 SUBS 逆向分布的采样实现"></a>3.5 SUBS 逆向分布的采样实现</h3><p>在掩码位置，给各普通 token 分配未归一化权重 <script type="math/tex">(\alpha_s-\alpha_t)[\mathbf{x}_\theta]_j</script>，给 <script type="math/tex">m</script> 分配权重 <script type="math/tex">1-\alpha_s</script>。这些权重之和为 <script type="math/tex">1-\alpha_t</script>，归一化后正好是 SUBS 的逆向核。同一位置所有候选共享一个分母，官方的分类采样函数使用按比例取样的权重，可以直接省略这个分母。可见位置直接复制。</p>
 <figure class="highlight python"><figcaption><span>Diffusion._ddpm_update</span></figcaption><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">def</span> <span class="title function_">_ddpm_update</span>(<span class="params">self, x, t, dt</span>):</span><br><span class="line">    sigma_t, _ = <span class="variable language_">self</span>.noise(t.reshape(-<span class="number">1</span>))</span><br><span class="line">    sigma_s, _ = <span class="variable language_">self</span>.noise((t - dt).reshape(-<span class="number">1</span>))</span><br><span class="line">    move_chance_t = -torch.expm1(-sigma_t)[:, <span class="literal">None</span>, <span class="literal">None</span>]</span><br><span class="line">    move_chance_s = -torch.expm1(-sigma_s)[:, <span class="literal">None</span>, <span class="literal">None</span>]</span><br><span class="line"></span><br><span class="line">    clean_probs = <span class="variable language_">self</span>.forward(x, sigma_t).exp()</span><br><span class="line">    weights = (move_chance_t - move_chance_s) * clean_probs</span><br><span class="line">    weights[..., <span class="variable language_">self</span>.mask_index] = move_chance_s[..., <span class="number">0</span>]</span><br><span class="line">    proposal = _sample_categorical(weights)</span><br><span class="line">    <span class="keyword">return</span> torch.where(x == <span class="variable language_">self</span>.mask_index, proposal, x)</span><br></pre></td></tr></table></figure>
 
 <p>这里的 <code>x</code> 是当前状态 <script type="math/tex">\mathbf{z}_t^{1:L}</script>，<code>t</code> 是每条序列的时间，<code>dt</code> 是反向步长 <script type="math/tex">t-s>0</script>，且 <script type="math/tex">0\le s<t</script>。<code>self.noise</code> 返回累计噪声与变化率，<script type="math/tex">(1-\alpha_u)=1-e^{-\sigma(u)}</script>。<code>self.forward</code> 在 SUBS 下返回干净词表的对数概率，<code>_sample_categorical</code> 接收各类别的非负权重。函数返回同一形状的 <script type="math/tex">\mathbf{z}_s^{1:L}</script>。这一步用于生成，下面推训练损失时只需从前向边缘抽取 <script type="math/tex">\mathbf{z}_t^{1:L}</script>。</p>
-<h2 id="4-从负对数似然的上界得到逐步-KL"><a href="#4-从负对数似然的上界得到逐步-KL" class="headerlink" title="4. 从负对数似然的上界得到逐步 KL"></a>4. 从负对数似然的上界得到逐步 KL</h2><h3 id="NELBO-为什么有三项"><a href="#NELBO-为什么有三项" class="headerlink" title="NELBO 为什么有三项"></a>NELBO 为什么有三项</h3><p>把时间离散成 <script type="math/tex">t(i)=i/T</script>，其中 <script type="math/tex">s(i)=t(i-1)</script>。用 <script type="math/tex">\mathbf{z}_{t(0):t(T)}</script> 表示一个位置在网格上的整条隐路径。前向路径从干净的 <script type="math/tex">\mathbf{x}</script> 出发，反向生成从 <script type="math/tex">\mathbf{z}_{t(T)}</script> 出发，最后从 <script type="math/tex">\mathbf{z}_{t(0)}</script> 解码出 <script type="math/tex">\mathbf{x}</script>。</p>
+<h2 id="4-离散时间训练目标：NELBO-分解与-KL-化简"><a href="#4-离散时间训练目标：NELBO-分解与-KL-化简" class="headerlink" title="4. 离散时间训练目标：NELBO 分解与 KL 化简"></a>4. 离散时间训练目标：NELBO 分解与 KL 化简</h2><h3 id="NELBO-的路径分解与三项损失"><a href="#NELBO-的路径分解与三项损失" class="headerlink" title="NELBO 的路径分解与三项损失"></a>NELBO 的路径分解与三项损失</h3><p>把时间离散成 <script type="math/tex">t(i)=i/T</script>，其中 <script type="math/tex">s(i)=t(i-1)</script>。用 <script type="math/tex">\mathbf{z}_{t(0):t(T)}</script> 表示一个位置在网格上的整条隐路径。前向路径从干净的 <script type="math/tex">\mathbf{x}</script> 出发，反向生成从 <script type="math/tex">\mathbf{z}_{t(T)}</script> 出发，最后从 <script type="math/tex">\mathbf{z}_{t(0)}</script> 解码出 <script type="math/tex">\mathbf{x}</script>。</p>
 <script type="math/tex; mode=display">
 \begin{aligned}
 q(\mathbf{z}_{t(0):t(T)}\mid\mathbf{x})
@@ -492,7 +659,7 @@ _{\mathcal L_{\mathrm{diffusion}}}\\
 \end{aligned}
 </script>
 <p>训练最小化这个上界，称为负 ELBO（NELBO）。三项依次是重建、扩散与先验损失。若 <script type="math/tex">\alpha_{t(T)}=0</script>，前向终点集中在 <script type="math/tex">\mathbf m</script>。取同样的全掩码先验，先验 KL 就是 <script type="math/tex">\log(1/1)=0</script>。</p>
-<h3 id="为什么掩码处只有两项-KL"><a href="#为什么掩码处只有两项-KL" class="headerlink" title="为什么掩码处只有两项 KL"></a>为什么掩码处只有两项 KL</h3><p>若 <script type="math/tex">\mathbf{z}_t=\mathbf{x}</script>，真后验和模型后验都集中在 <script type="math/tex">\mathbf{x}</script>，所以 KL 为零。若 <script type="math/tex">z_t=m</script>，真后验只在 <script type="math/tex">x,m</script> 两个类别上有质量。</p>
+<h3 id="掩码状态的一步-KL-展开"><a href="#掩码状态的一步-KL-展开" class="headerlink" title="掩码状态的一步 KL 展开"></a>掩码状态的一步 KL 展开</h3><p>若 <script type="math/tex">\mathbf{z}_t=\mathbf{x}</script>，真后验和模型后验都集中在 <script type="math/tex">\mathbf{x}</script>，所以 KL 为零。若 <script type="math/tex">z_t=m</script>，真后验只在 <script type="math/tex">x,m</script> 两个类别上有质量。</p>
 <script type="math/tex; mode=display">
 \begin{aligned}
 D_{\mathrm{KL}}(q\parallel p_\theta)
@@ -510,7 +677,7 @@ D_{\mathrm{KL}}(q\parallel p_\theta)
 <figure class="highlight python"><figcaption><span>Diffusion._d3pm_loss</span></figcaption><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">def</span> <span class="title function_">_d3pm_loss</span>(<span class="params">self, model_output, xt, x0, t</span>):</span><br><span class="line">    dt = <span class="number">1</span> / <span class="variable language_">self</span>.T</span><br><span class="line">    masked = xt == <span class="variable language_">self</span>.mask_index</span><br><span class="line">    move_chance_t = t[:, <span class="literal">None</span>].expand_as(xt)[masked]</span><br><span class="line">    move_chance_s = move_chance_t - dt</span><br><span class="line"></span><br><span class="line">    masked_log_probs = model_output[masked]</span><br><span class="line">    targets = x0[masked][:, <span class="literal">None</span>]</span><br><span class="line">    log_prob_x = masked_log_probs.gather(-<span class="number">1</span>, targets).squeeze(-<span class="number">1</span>)</span><br><span class="line">    prob_mask = masked_log_probs[:, <span class="variable language_">self</span>.mask_index].exp()</span><br><span class="line">    d_t = move_chance_t + (<span class="number">1</span> - move_chance_t) * prob_mask</span><br><span class="line">    d_s = move_chance_s + (<span class="number">1</span> - move_chance_s) * prob_mask</span><br><span class="line"></span><br><span class="line">    log_ratio = d_t.log() - move_chance_t.log()</span><br><span class="line">    reveal_kl = (dt / move_chance_t) * (log_ratio - log_prob_x)</span><br><span class="line">    stay_kl = (</span><br><span class="line">        torch.xlogy(move_chance_s, move_chance_s)</span><br><span class="line">        - torch.xlogy(move_chance_s, d_s)</span><br><span class="line">        + move_chance_s * log_ratio</span><br><span class="line">    ) / move_chance_t</span><br><span class="line">    loss = model_output.new_zeros(xt.shape)</span><br><span class="line">    loss[masked] = (<span class="variable language_">self</span>.T * (reveal_kl + stay_kl)).to(loss.dtype)</span><br><span class="line">    <span class="keyword">return</span> loss</span><br></pre></td></tr></table></figure>
 
 <p><code>model_output</code> 是 <code>[B, L, K]</code> 的干净预测对数概率，<code>xt</code>、<code>x0</code> 是 <code>[B, L]</code> 的当前及真实 token ID，<code>t</code> 是 <code>[B]</code> 的离散时间，<code>self.T</code> 是正整数步数。教学版只在掩码位置算 KL，并按零质量约定处理 <script type="math/tex">s=0</script>。官方代码另有时间裁剪。函数将一步损失乘上 <code>self.T</code> 后返回 <code>[B, L]</code> 张量，用均匀抽的一步估计整个离散时间和。默认连续时间训练走第 6 节的路径。</p>
-<h3 id="RB2-消掉掩码项，RB1-消掉指示函数"><a href="#RB2-消掉掩码项，RB1-消掉指示函数" class="headerlink" title="RB2 消掉掩码项，RB1 消掉指示函数"></a>RB2 消掉掩码项，RB1 消掉指示函数</h3><p>应用 RB2，<script type="math/tex">\langle\mathbf{x}_\theta,\mathbf{m}\rangle=0</script>，所以 <script type="math/tex">D_t=1-\alpha_t,\ D_s=1-\alpha_s</script>。对掩码位置，上式化为</p>
+<h3 id="SUBS-对-KL-的简化与掩码指示函数的消除"><a href="#SUBS-对-KL-的简化与掩码指示函数的消除" class="headerlink" title="SUBS 对 KL 的简化与掩码指示函数的消除"></a>SUBS 对 KL 的简化与掩码指示函数的消除</h3><p>应用 RB2，<script type="math/tex">\langle\mathbf{x}_\theta,\mathbf{m}\rangle=0</script>，所以 <script type="math/tex">D_t=1-\alpha_t,\ D_s=1-\alpha_s</script>。对掩码位置，上式化为</p>
 <script type="math/tex; mode=display">
 \begin{aligned}
 D_{\mathrm{KL}}(q\parallel p_\theta)
@@ -540,7 +707,7 @@ T\frac{\alpha_{t(i)}-\alpha_{s(i)}}{1-\alpha_{t(i)}}
 \end{aligned}
 </script>
 <p>若先抽 <script type="math/tex">z_s</script> 再算 <script type="math/tex">\log q(z_s\mid z_t,x)-\log p_\theta(z_s\mid z_t)</script>，单次结果会依赖这次究竟有没有揭开。用条件 KL 替换它，相当于先给定 <script type="math/tex">z_t,x</script>，对 <script type="math/tex">z_s</script> 求期望。根据全方差公式，这一步去掉了由抽 <script type="math/tex">z_s</script> 产生的条件方差。SUBS 还进一步约束了模型分布，使这个条件期望只剩一项交叉熵。</p>
-<h2 id="5-取连续时间极限"><a href="#5-取连续时间极限" class="headerlink" title="5. 取连续时间极限"></a>5. 取连续时间极限</h2><h3 id="差分如何变成时间权重"><a href="#差分如何变成时间权重" class="headerlink" title="差分如何变成时间权重"></a>差分如何变成时间权重</h3><p>设 <script type="math/tex">h=1/T,\ s=t-h</script>。掩码位置一步 KL 中的正系数可以写成差分商。</p>
+<h2 id="5-连续时间极限与序列训练目标"><a href="#5-连续时间极限与序列训练目标" class="headerlink" title="5. 连续时间极限与序列训练目标"></a>5. 连续时间极限与序列训练目标</h2><h3 id="离散差分的连续时间极限"><a href="#离散差分的连续时间极限" class="headerlink" title="离散差分的连续时间极限"></a>离散差分的连续时间极限</h3><p>设 <script type="math/tex">h=1/T,\ s=t-h</script>。掩码位置一步 KL 中的正系数可以写成差分商。</p>
 <script type="math/tex; mode=display">
 \begin{aligned}
 T\beta_{s,t}
@@ -579,7 +746,7 @@ T\beta_{s,t}
 \end{aligned}
 </script>
 <p>权重里的 <script type="math/tex">1/(1-\alpha_t)</script> 抵消了该位置被掩码的概率。给定该位置已掩码后，其他位置仍按 <script type="math/tex">1-\alpha_t</script> 独立加噪，因此条件交叉熵仍受上下文噪声影响。</p>
-<h2 id="6-训练代码如何计算这个目标"><a href="#6-训练代码如何计算这个目标" class="headerlink" title="6. 训练代码如何计算这个目标"></a>6. 训练代码如何计算这个目标</h2><p>官方默认配置是 <code>parameterization: subs</code>、<code>T: 0</code>、<code>noise: loglinear</code>，并关闭 importance sampling 与额外的换元分支。这里 <code>T: 0</code> 是选择连续时间的开关。默认也设 <code>time_conditioning: False</code>，所以 <code>forward</code> 将传给主干的噪声条件置零，时间仍决定前向掩码率和损失权重。以下函数可按「抽时间 → 算噪声 → 造掩码 → 查真实 token 的对数概率 → 求 batch 均值」的调用次序阅读。</p>
+<h2 id="6-训练目标的-PyTorch-实现"><a href="#6-训练目标的-PyTorch-实现" class="headerlink" title="6. 训练目标的 PyTorch 实现"></a>6. 训练目标的 PyTorch 实现</h2><p>官方默认配置是 <code>parameterization: subs</code>、<code>T: 0</code>、<code>noise: loglinear</code>，并关闭 importance sampling 与额外的换元分支。这里 <code>T: 0</code> 是选择连续时间的开关。默认也设 <code>time_conditioning: False</code>，所以 <code>forward</code> 将传给主干的噪声条件置零，时间仍决定前向掩码率和损失权重。以下函数可按「抽时间 → 算噪声 → 造掩码 → 查真实 token 的对数概率 → 求 batch 均值」的调用次序阅读。</p>
 <h3 id="抽取一批时间"><a href="#抽取一批时间" class="headerlink" title="抽取一批时间"></a>抽取一批时间</h3><p>附录 D.3 将单位区间分成 <script type="math/tex">B</script> 个等宽小区间。第 <script type="math/tex">b</script> 条序列从 <script type="math/tex">[(b-1)/B,b/B)</script> 均匀抽取一个时间，其中 <script type="math/tex">b=1,\ldots,B</script>。这样每批从每段各取一点。对整个 batch 求平均时，各段等权，合起来就是均匀时间的积分估计。实现还用 <code>sampling_eps</code> 线性平移和缩放抽样区间，避开 <script type="math/tex">t=0</script>。</p>
 <figure class="highlight python"><figcaption><span>Diffusion._sample_t</span></figcaption><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">def</span> <span class="title function_">_sample_t</span>(<span class="params">self, n, device</span>):</span><br><span class="line">    u = torch.rand(n, device=device)</span><br><span class="line">    <span class="keyword">if</span> <span class="variable language_">self</span>.antithetic_sampling:</span><br><span class="line">        strata = torch.arange(n, device=device)</span><br><span class="line">        u = (strata + u) / n</span><br><span class="line">    <span class="keyword">return</span> <span class="variable language_">self</span>.sampling_eps + (<span class="number">1</span> - <span class="variable language_">self</span>.sampling_eps) * u</span><br></pre></td></tr></table></figure>
 
@@ -609,7 +776,7 @@ T\beta_{s,t}
 
 <p><code>t</code> 是形状 <code>[B]</code> 的时间张量，<code>self.eps</code> 是 <script type="math/tex">\epsilon</script>，默认 <script type="math/tex">10^{-3}</script>。两个方法分别返回同形状的 <script type="math/tex">\sigma(t)</script> 和 <script type="math/tex">\sigma'(t)</script>，基类 <code>Noise.forward(t)</code> 将它们作为二元组返回。这也解释了下段代码的 <code>sigma, dsigma = self.noise(t)</code>。</p>
 <p>理论上 <script type="math/tex">t=1</script> 是精确全掩码。<code>self.eps</code> 让代码中的 <script type="math/tex">\alpha_1=\epsilon</script>，采样起点仍由 <code>_sample_prior</code> 直接设为全掩码。这个 <script type="math/tex">\epsilon</script> 修改日程的右端点，<code>sampling_eps</code> 则缩小抽样区间。前文先验 KL 恰好为零的推导使用的是理想端点。</p>
-<h3 id="查真实-token-的概率并乘权重"><a href="#查真实-token-的概率并乘权重" class="headerlink" title="查真实 token 的概率并乘权重"></a>查真实 token 的概率并乘权重</h3><p>对于一批干净序列，第 <script type="math/tex">b</script> 条的所有位置共享同一个 <script type="math/tex">t_b</script>。取出模型在真实 token 上的对数概率，再乘权重，得到逐位置的损失矩阵。</p>
+<h3 id="真实-token-的对数概率与损失加权"><a href="#真实-token-的对数概率与损失加权" class="headerlink" title="真实 token 的对数概率与损失加权"></a>真实 token 的对数概率与损失加权</h3><p>对于一批干净序列，第 <script type="math/tex">b</script> 条的所有位置共享同一个 <script type="math/tex">t_b</script>。取出模型在真实 token 上的对数概率，再乘权重，得到逐位置的损失矩阵。</p>
 <script type="math/tex; mode=display">
 \ell_{b,j}
 =\frac{\sigma'(t_b)}{e^{\sigma(t_b)}-1}
@@ -631,7 +798,7 @@ T\beta_{s,t}
 <p><code>x0</code>、<code>attention_mask</code> 都是 <code>[B, L]</code>，后者用来指示有效位置。<code>_maybe_sub_sample</code> 在适用的数据设置下先裁取窗口，并返回对应的有效位置。<code>Loss.loss</code> 是反向传播用的标量，<code>Loss.nlls</code> 和 <code>Loss.token_mask</code> 用于汇总指标。分母包括所有有效 token，即使某个有效 token 在这一次是可见的、损失为零，它仍计入分母。</p>
 <p>例如，去掉 padding 后，一个三 token 样本在 <script type="math/tex">t=0.5</script> 恰好只有第二个位置被 mask，模型给该位置正确词的概率为 <script type="math/tex">0.25</script>。默认日程的权重是 <script type="math/tex">1/t=2</script>，三个位置的损失依次为 <script type="math/tex">0,\ 2\log4,\ 0</script>。如果 batch 只有这一条序列，<code>Loss.loss</code> 就是 <script type="math/tex">2\log4/3\approx0.924</script>。这一数值把掩码、查表、时间加权和有效 token 归约连在了一起。</p>
 <p><a id="ctmc"></a></p>
-<h2 id="7-附录-C：用连续时间生成矩阵再推一次"><a href="#7-附录-C：用连续时间生成矩阵再推一次" class="headerlink" title="7. 附录 C：用连续时间生成矩阵再推一次"></a>7. 附录 C：用连续时间生成矩阵再推一次</h2><h3 id="前向速率与反向速率"><a href="#前向速率与反向速率" class="headerlink" title="前向速率与反向速率"></a>前向速率与反向速率</h3><p>对一个很短的间隔 <script type="math/tex">h>0</script>，若 <script type="math/tex">z_{t-h}</script> 可见，走到 <script type="math/tex">t</script> 时被掩码的概率是</p>
+<h2 id="7-附录-C：基于连续时间马尔可夫链的独立推导"><a href="#7-附录-C：基于连续时间马尔可夫链的独立推导" class="headerlink" title="7. 附录 C：基于连续时间马尔可夫链的独立推导"></a>7. 附录 C：基于连续时间马尔可夫链的独立推导</h2><h3 id="前向速率与反向速率"><a href="#前向速率与反向速率" class="headerlink" title="前向速率与反向速率"></a>前向速率与反向速率</h3><p>对一个很短的间隔 <script type="math/tex">h>0</script>，若 <script type="math/tex">z_{t-h}</script> 可见，走到 <script type="math/tex">t</script> 时被掩码的概率是</p>
 <script type="math/tex; mode=display">
 \begin{aligned}
 1-\frac{\alpha_t}{\alpha_{t-h}}
@@ -700,7 +867,7 @@ q(z_{t-h}=j\mid z_t=y,x)
 </script>
 <p>展开乘积的对数后，常数项和掩码率的对数项都相消。仓库的 <code>get_score</code> 在掩码位置用相同的比值 <script type="math/tex">\alpha_t/(1-\alpha_t)=1/(e^{\sigma(t)}-1)</script> 变换 SUBS 的干净预测。在可见位置，自己的 score 为 1，掩码的 score 为 <script type="math/tex">(1-\alpha_t)/\alpha_t</script>，其余为 0。解析采样等路径会调用这个换算。</p>
 <p><a id="noise-reparameterization"></a></p>
-<h2 id="8-附录-E-1：同一个目标也可按掩码率积分"><a href="#8-附录-E-1：同一个目标也可按掩码率积分" class="headerlink" title="8. 附录 E.1：同一个目标也可按掩码率积分"></a>8. 附录 E.1：同一个目标也可按掩码率积分</h2><p>令 <script type="math/tex">\gamma=f(t)=\log(1-\alpha_t)</script>。由于日程严格单调，<script type="math/tex">t=f^{-1}(\gamma)</script>，且 <script type="math/tex">\mathrm d\gamma=-\alpha'_t/(1-\alpha_t)\,\mathrm dt</script>。记 <script type="math/tex">\widetilde{\mathbf{z}}_\gamma=\mathbf{z}_{f^{-1}(\gamma)}</script>。按单位置写出第 5 节的目标，理想端点下有</p>
+<h2 id="8-附录-E-1：噪声日程的重参数化与目标不变性"><a href="#8-附录-E-1：噪声日程的重参数化与目标不变性" class="headerlink" title="8. 附录 E.1：噪声日程的重参数化与目标不变性"></a>8. 附录 E.1：噪声日程的重参数化与目标不变性</h2><p>令 <script type="math/tex">\gamma=f(t)=\log(1-\alpha_t)</script>。由于日程严格单调，<script type="math/tex">t=f^{-1}(\gamma)</script>，且 <script type="math/tex">\mathrm d\gamma=-\alpha'_t/(1-\alpha_t)\,\mathrm dt</script>。记 <script type="math/tex">\widetilde{\mathbf{z}}_\gamma=\mathbf{z}_{f^{-1}(\gamma)}</script>。按单位置写出第 5 节的目标，理想端点下有</p>
 <script type="math/tex; mode=display">
 \begin{aligned}
 \mathcal L_{\mathrm{NELBO}}^\infty
