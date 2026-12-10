@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=2">
+<meta name="theme-color" content="#222">
+<meta name="generator" content="Hexo 7.3.0">
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+<link rel="stylesheet" href="/lib/font-awesome/css/all.min.css">
+
+<script id="hexo-configurations">
+    var NexT = window.NexT || {};
+    var CONFIG = {"hostname":"youngkumlee.github.io","root":"/","scheme":"Mist","version":"7.8.0","exturl":false,"sidebar":{"position":"left","display":"remove","padding":18,"offset":12,"onmobile":false},"copycode":{"enable":false,"show_result":false,"style":null},"back2top":{"enable":true,"sidebar":false,"scrollpercent":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"fancybox":false,"mediumzoom":false,"lazyload":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"algolia":{"hits":{"per_page":10},"labels":{"input_placeholder":"Search for Posts","hits_empty":"We didn't find any results for the search: ${query}","hits_stats":"${hits} results found in ${time} ms"}},"localsearch":{"enable":false,"trigger":"auto","top_n_per_article":1,"unescape":false,"preload":false},"motion":{"enable":false,"async":false,"transition":{"post_block":"fadeIn","post_header":"slideDownIn","post_body":"slideDownIn","coll_header":"slideLeftIn","sidebar":"slideUpIn"}}};
+  </script>
+
+  <meta name="description" content="从 RNN 的前向计算推到 BPTT，手算两步共享参数梯度，再用第 10 讲算例判断梯度消失、爆炸与裁剪。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="神经网络期末复习 01｜RNN、BPTT 与梯度连乘">
+<meta property="og:url" content="https://youngkumlee.github.io/2026/12/03/sequence-modeling-rnn-bptt/index.html">
+<meta property="og:site_name" content="Keep Young!">
+<meta property="og:description" content="从 RNN 的前向计算推到 BPTT，手算两步共享参数梯度，再用第 10 讲算例判断梯度消失、爆炸与裁剪。">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-12-02T20:04:00.000Z">
+<meta property="article:modified_time" content="2026-12-10T04:24:46.747Z">
+<meta property="article:author" content="YoungkumLee">
+<meta property="article:tag" content="神经网络">
+<meta property="article:tag" content="期末复习">
+<meta name="twitter:card" content="summary">
+
+<link rel="canonical" href="https://youngkumlee.github.io/2026/12/03/sequence-modeling-rnn-bptt/">
+
+
+<script id="page-configurations">
+  // https://hexo.io/docs/variables.html
+  CONFIG.page = {
+    sidebar: "",
+    isHome : false,
+    isPost : true,
+    lang   : 'zh-CN'
+  };
+</script>
+
+  <title>神经网络期末复习 01｜RNN、BPTT 与梯度连乘 | Keep Young!</title>
+  
+
+
+
+
+
+
+  <noscript>
+  <style>
+  .use-motion .brand,
+  .use-motion .menu-item,
+  .sidebar-inner,
+  .use-motion .post-block,
+  .use-motion .pagination,
+  .use-motion .comments,
+  .use-motion .post-header,
+  .use-motion .post-body,
+  .use-motion .collection-header { opacity: initial; }
+
+  .use-motion .site-title,
+  .use-motion .site-subtitle {
+    opacity: initial;
+    top: initial;
+  }
+
+  .use-motion .logo-line-before i { left: initial; }
+  .use-motion .logo-line-after i { right: initial; }
+  </style>
+</noscript>
+
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage">
+  <div class="container">
+    <div class="headband"></div>
+
+    <header class="header" itemscope itemtype="http://schema.org/WPHeader">
+      <div class="header-inner"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切换导航栏">
+      <span class="toggle-line toggle-line-first"></span>
+      <span class="toggle-line toggle-line-middle"></span>
+      <span class="toggle-line toggle-line-last"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <span class="logo-line-before"><i></i></span>
+      <span class="site-title">Keep Young!</span>
+      <span class="logo-line-after"><i></i></span>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger">
+    </div>
+  </div>
+</div>
+
+
+
+
+<nav class="site-nav" aria-label="主导航">
+  <ul id="menu" class="main-menu menu">
+        <li class="menu-item menu-item-home">
+
+    <a href="/" rel="section">首页</a>
+
+  </li>
+        <li class="menu-item menu-item-tags">
+
+    <a href="/tags/" rel="section">标签</a>
+
+  </li>
+        <li class="menu-item menu-item-categories">
+
+    <a href="/categories/" rel="section">分类</a>
+
+  </li>
+        <li class="menu-item menu-item-archives">
+
+    <a href="/archives/" rel="section">归档</a>
+
+  </li>
+  </ul>
+</nav>
+
+
+
+
+</div>
+    </header>
+
+    
+  <div class="back-to-top">
+    <i class="fa fa-arrow-up"></i>
+    <span>0%</span>
+  </div>
+
+
+    <main class="main">
+      <div class="main-inner">
+        <div class="content-wrap">
+          
+
+          <div class="content post posts-expand">
+            
+
+    
+  
+  
+  <article itemscope itemtype="http://schema.org/Article" class="post-block" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://youngkumlee.github.io/2026/12/03/sequence-modeling-rnn-bptt/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="YoungkumLee">
+      <meta itemprop="description" content="Hi, this is Lee. I’m documenting my learning notes in this blog since 2026.">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Keep Young!">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          神经网络期末复习 01｜RNN、BPTT 与梯度连乘
+        </h1>
+
+        <div class="post-meta">
+            <span class="post-meta-item">
+              <span class="post-meta-item-icon">
+                <i class="far fa-calendar"></i>
+              </span>
+              <span class="post-meta-item-text">发表于</span>
+
+              <time title="创建时间：2026-12-03 04:04:00" itemprop="dateCreated datePublished" datetime="2026-12-03T04:04:00+08:00">2026-12-03</time>
+            </span>
+
+          
+
+          <span class="post-meta-item post-reading-time">约 2 分钟阅读</span>
+            <div class="post-description">从 RNN 的前向计算推到 BPTT，手算两步共享参数梯度，再用第 10 讲算例判断梯度消失、爆炸与裁剪。</div>
+
+        </div>
+      </header>
+        <details class="article-toc">
+          <summary>文章目录</summary>
+          <nav aria-label="文章目录"><ol class="article-toc-list"><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#%E4%BB%8E%E5%BA%8F%E5%88%97%E6%A6%82%E7%8E%87%E5%88%B0-RNN-%E5%89%8D%E5%90%91"><span class="article-toc-list-text">从序列概率到 RNN 前向</span></a></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#BPTT-%E7%9A%84%E9%80%92%E6%8E%A8%E4%B8%8E%E5%85%B1%E4%BA%AB%E5%8F%82%E6%95%B0%E6%A2%AF%E5%BA%A6"><span class="article-toc-list-text">BPTT 的递推与共享参数梯度</span></a></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#%E6%89%8B%E7%AE%97%E4%B8%80%E9%A2%98%E5%B8%A6%E6%95%B0%E5%80%BC%E7%9A%84-BPTT"><span class="article-toc-list-text">手算一题带数值的 BPTT</span></a></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#%E7%AC%AC-10-%E8%AE%B2-%C2%A74-3%EF%BD%9C%E6%9C%AB%E6%AD%A5%E6%8D%9F%E5%A4%B1%E5%A6%82%E4%BD%95%E5%9B%9E%E5%88%B0%E6%97%A9%E6%9C%9F%E7%8A%B6%E6%80%81"><span class="article-toc-list-text">第 10 讲 §4.3｜末步损失如何回到早期状态</span></a></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#%E6%A2%AF%E5%BA%A6%E8%A3%81%E5%89%AA%E4%B8%8E%E8%80%83%E5%9C%BA%E6%A3%80%E6%9F%A5"><span class="article-toc-list-text">梯度裁剪与考场检查</span></a></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#%E5%8F%82%E8%80%83%E6%96%87%E7%8C%AE"><span class="article-toc-list-text">参考文献</span></a></li></ol></nav>
+        </details>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+
+      
+        <p>循环神经网络的前向状态沿时间传递，反向梯度也会沿同一条时间轴传递。期末手算最容易丢分的地方是漏掉某条路径，或者把梯度的上界当成实际梯度。本文对应第 10 讲 §4.3，补做第 2 讲例 6.5 的共享参数梯度，并整理第 3 讲的长程依赖判据。</p>
+<p>系列其他篇目。 <a href="/2026/12/03/sequence-modeling-lstm-gru/" title="神经网络期末复习 02｜LSTM 与 GRU 的门控手算">02 LSTM 与 GRU</a> · <a href="/2026/12/03/sequence-modeling-seq2seq-attention/" title="神经网络期末复习 03｜Seq2Seq 与单头自注意力手算">03 Seq2Seq 与自注意力</a> · <a href="/2026/12/03/sequence-modeling-transformer-bert-vit/" title="神经网络期末复习 04｜Transformer、BERT 与 ViT">04 Transformer、BERT 与 ViT</a></p>
+<h2 id="从序列概率到-RNN-前向"><a href="#从序列概率到-RNN-前向" class="headerlink" title="从序列概率到 RNN 前向"></a>从序列概率到 RNN 前向</h2><p>序列语言模型用链式法则写出联合概率。<script type="math/tex">n</script> 元语法用最近 <script type="math/tex">n-1</script> 个词近似完整前缀，RNN 则让隐藏状态递归地汇总历史。</p>
+<script type="math/tex; mode=display">
+p(x_{1:T})=\prod_{t=1}^{T}p(x_t\mid x_{<t}).
+</script>
+<p>采用讲义中的 Elman RNN，向量一律视为列向量。当前输入先与上一时刻隐藏状态相加，再依次经过激活、读出和 softmax。</p>
+<script type="math/tex; mode=display">
+a_t=b+Wh_{t-1}+Ux_t,\qquad h_t=\tanh(a_t),\qquad
+o_t=c+Vh_t,\qquad \hat y_t=\operatorname{softmax}(o_t).
+</script>
+<p><script type="math/tex">W</script> 负责状态到状态，<script type="math/tex">U</script> 负责输入到状态，<script type="math/tex">V</script> 负责状态到输出。若输入、隐藏、输出维度分别为 <script type="math/tex">d,n,m</script>，矩阵形状就是 <script type="math/tex">n\times n</script>、<script type="math/tex">n\times d</script>、<script type="math/tex">m\times n</script>。长序列会增加展开步数，所有步仍共享这套参数。时间序列打标签可以每步读出，情感分类可以只读末步状态。输出挂在哪些步，决定反向传播从哪些地方注入损失。</p>
+<p>字符级语言模型训练时可用教师强制，输入数据中的真实上一个字符。生成时则将模型选出的字符送回下一步。若平均交叉熵使用自然对数，困惑度为 <script type="math/tex">\mathrm{PPL}=\exp(\overline L)</script>。例如平均每个目标字符的负对数概率为 <script type="math/tex">\log 4</script>，则困惑度为 4。</p>
+<h2 id="BPTT-的递推与共享参数梯度"><a href="#BPTT-的递推与共享参数梯度" class="headerlink" title="BPTT 的递推与共享参数梯度"></a>BPTT 的递推与共享参数梯度</h2><p>设总损失 <script type="math/tex">L=\sum_t L_t</script>。定义 <script type="math/tex">g_t=\nabla_{h_t}L</script>、<script type="math/tex">\delta_t=\nabla_{a_t}L</script>、<script type="math/tex">e_t=\nabla_{o_t}L_t</script>。softmax 接交叉熵时，<script type="math/tex">e_t=\hat y_t-y_t</script>，其中 <script type="math/tex">y_t</script> 为独热目标。以后一步表示当前步的未来贡献，可得</p>
+<script type="math/tex; mode=display">
+\begin{aligned}
+g_T&=V^\top e_T,\\
+g_t&=\underbrace{V^\top e_t}_{\text{本步输出}}
+   +\underbrace{W^\top\delta_{t+1}}_{\text{未来时间步}},\\
+\delta_t&=\operatorname{diag}(1-h_t^{\odot 2})g_t.
+\end{aligned}
+</script>
+<p>这里 <script type="math/tex">h_t^{\odot 2}</script> 表示逐元素平方。将 <script type="math/tex">\delta_{t+1}</script> 展开，就得到第 2 讲式 (6.10)。前向雅可比 <script type="math/tex">\partial h_{t+1}/\partial h_t</script> 是 <script type="math/tex">\operatorname{diag}(1-h_{t+1}^{\odot 2})W</script>，列向量梯度回传时乘它的转置，所以 <script type="math/tex">W^\top</script> 在左边。若某一步没有本地损失，就令该步的 <script type="math/tex">e_t=0</script>。</p>
+<p>参数在每个时间步出现一次，梯度按出现位置相加。</p>
+<script type="math/tex; mode=display">
+\begin{aligned}
+\nabla_W L&=\sum_t\delta_t h_{t-1}^\top,&
+\nabla_U L&=\sum_t\delta_t x_t^\top,&
+\nabla_b L&=\sum_t\delta_t,\\
+\nabla_V L&=\sum_t e_t h_t^\top,&
+\nabla_c L&=\sum_t e_t.
+\end{aligned}
+</script>
+<p>例如 <script type="math/tex">U</script> 的局部梯度用当前输入 <script type="math/tex">x_t</script> 做外积，但 <script type="math/tex">\delta_t</script> 可以带有从未来传回的信号，因此 <script type="math/tex">U</script> 与 <script type="math/tex">b</script> 同样会受到长程梯度衰减的影响。完整 BPTT 在固定隐藏维度下有 <script type="math/tex">T</script> 步串行递推，通常保存 <script type="math/tex">T</script> 步的前向中间量。截断 BPTT 可把隐藏状态的数值传入下一段，同时在边界断开梯度，代价是丢掉跨边界的回传贡献。</p>
+<h2 id="手算一题带数值的-BPTT"><a href="#手算一题带数值的-BPTT" class="headerlink" title="手算一题带数值的 BPTT"></a>手算一题带数值的 BPTT</h2><p>沿用第 2 讲例 6.5。设 <script type="math/tex">h_t=\tanh(wh_{t-1}+x_t)</script>，<script type="math/tex">w=0.5</script>，<script type="math/tex">h_0=1</script>，输入 <script type="math/tex">(x_1,x_2)=(0,1)</script>，目标 <script type="math/tex">(y_1,y_2)=(1,0)</script>。损失直接挂在隐状态上，<script type="math/tex">L_t=\tfrac12(h_t-y_t)^2</script>。</p>
+<table>
+<thead>
+<tr>
+<th>时间步</th>
+<th align="right">预激活 <script type="math/tex">a_t</script></th>
+<th align="right">状态 <script type="math/tex">h_t</script></th>
+<th align="right">本步损失 <script type="math/tex">L_t</script></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td align="right">0.5000</td>
+<td align="right">0.4621</td>
+<td align="right">0.1447</td>
+</tr>
+<tr>
+<td>2</td>
+<td align="right">1.2311</td>
+<td align="right">0.8429</td>
+<td align="right">0.3552</td>
+</tr>
+</tbody></table>
+<p>总损失约 <script type="math/tex">0.4999</script>。反向时直接把 <script type="math/tex">h_t-y_t</script> 当作本步注入项。下列结果按未舍入的中间值计算。</p>
+<script type="math/tex; mode=display">
+\begin{aligned}
+g_2&=h_2-y_2\approx0.8429,&
+\delta_2&=(1-h_2^2)g_2\approx0.2441,\\
+g_1&=(h_1-y_1)+w\delta_2\approx-0.4159,&
+\delta_1&=(1-h_1^2)g_1\approx-0.3270.
+\end{aligned}
+</script>
+<script type="math/tex; mode=display">
+\frac{\partial L}{\partial w}
+=\delta_1h_0+\delta_2h_1
+\approx-0.327050+0.112781=-0.214269.
+</script>
+<p>第二步的误差已经通过 <script type="math/tex">w\delta_2</script> 进入 <script type="math/tex">g_1</script>。如果改成只有 <script type="math/tex">L_2</script>，则 <script type="math/tex">g_1=w\delta_2</script>，第一步对共享参数仍有贡献，总梯度约为 <script type="math/tex">0.2087</script>。这正是末步损失题的常见变式。</p>
+<h2 id="第-10-讲-§4-3｜末步损失如何回到早期状态"><a href="#第-10-讲-§4-3｜末步损失如何回到早期状态" class="headerlink" title="第 10 讲 §4.3｜末步损失如何回到早期状态"></a>第 10 讲 §4.3｜末步损失如何回到早期状态</h2><p>标量循环取 <script type="math/tex">h_\tau=\tanh(a_\tau)</script>，<script type="math/tex">a_\tau=wh_{\tau-1}+ux_\tau+b</script>，损失只有 <script type="math/tex">L_T</script>。从 <script type="math/tex">h_T</script> 回到 <script type="math/tex">h_k</script> 要穿过 <script type="math/tex">T-k</script> 条时间边，每条边的局部导数为 <script type="math/tex">w(1-h_\tau^2)</script>。</p>
+<script type="math/tex; mode=display">
+\frac{\partial L_T}{\partial h_k}
+=\frac{\partial L_T}{\partial h_T}
+  \prod_{\tau=k+1}^{T}w(1-h_\tau^2).
+</script>
+<p>例如局部因子恒为 <script type="math/tex">0.9</script>，50 步后只剩原信号的 <script type="math/tex">0.9^{50}\approx0.00515</script>。若局部因子恒为 <script type="math/tex">1.1</script>，50 步后放大到约 <script type="math/tex">117.39</script> 倍。实际因子还取决于前向状态。处在饱和区 <script type="math/tex">a_\tau=3</script> 时，<script type="math/tex">\tanh'(3)\approx0.00987</script>。即使 <script type="math/tex">w=1.1</script>，该步因子仍只有约 <script type="math/tex">0.01085</script>。</p>
+<p>矩阵情形用谱范数给出统一上界。设激活函数为 <script type="math/tex">\phi</script>，令 <script type="math/tex">M=\lVert W\rVert_2\sup_a|\phi'(a)|</script>，由范数的次乘性得到</p>
+<script type="math/tex; mode=display">
+\left\lVert\frac{\partial h_T}{\partial h_k}\right\rVert_2
+\le M^{T-k}.
+</script>
+<table>
+<thead>
+<tr>
+<th>条件</th>
+<th>能推出什么</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><script type="math/tex">M<1</script></td>
+<td>跨步梯度的上界指数衰减，是消失的充分条件。</td>
+</tr>
+<tr>
+<td><script type="math/tex">M=1</script></td>
+<td>上界为 1，实际梯度仍可能衰减。</td>
+</tr>
+<tr>
+<td><script type="math/tex">M>1</script></td>
+<td>上界允许放大，实际情况取决于轨迹上的激活导数和向量方向。</td>
+</tr>
+</tbody></table>
+<p><script type="math/tex">\sup|\tanh'|=1</script>，<script type="math/tex">\sup|\sigma'|=1/4</script>。对标量 tanh RNN，<script type="math/tex">|w|<1</script> 足以推出消失。<script type="math/tex">|w|>1</script> 只是持续指数放大的必要条件。这里用的是谱范数上界。若题目特指线性系统 <script type="math/tex">h_t=Wh_{t-1}</script>，才可以直接沿特征方向分析 <script type="math/tex">W^k</script> 的行为。</p>
+<p>讲义中 <script type="math/tex">0.5^{50}\approx8.88\times10^{-16}</script> 用来表示信号非常小。这个值仍可由双精度表示。有效训练信号很弱、与大数相加时被舍入、浮点下溢到零，是不同现象。</p>
+<h2 id="梯度裁剪与考场检查"><a href="#梯度裁剪与考场检查" class="headerlink" title="梯度裁剪与考场检查"></a>梯度裁剪与考场检查</h2><p>按全局二范数裁剪先把各参数梯度视为同一个向量 <script type="math/tex">g</script>。当 <script type="math/tex">\lVert g\rVert_2>\theta</script> 时，使用 <script type="math/tex">\theta g/\lVert g\rVert_2</script>。例如 <script type="math/tex">g=(3,4)</script>、<script type="math/tex">\theta=2</script>，裁剪后得到 <script type="math/tex">(1.2,1.6)</script>，方向保持且范数等于 2。逐分量裁剪到 <script type="math/tex">[-2,2]</script> 会得到 <script type="math/tex">(2,2)</script>。裁剪作用在求出的梯度上，长程依赖仍由网络结构和状态轨迹决定。梯度连乘与按范数裁剪的分析参见 Pascanu 等人的工作。</p>
+<p>考场先标清损失挂在哪些步，再写 <script type="math/tex">g_t</script> 和 <script type="math/tex">\delta_t</script> 的递推。求状态梯度时数清 <script type="math/tex">T-k</script> 条边，求共享参数梯度时列出每次使用的位置。若每步夹带不同的局部因子，例如 <script type="math/tex">(1.2,1.2,0.1,1.2)</script>，答案取其乘积 <script type="math/tex">0.1728</script>，可见一次强饱和足以压过多次放大。</p>
+<h2 id="参考文献"><a href="#参考文献" class="headerlink" title="参考文献"></a>参考文献</h2><ol>
+<li>《神经网络》课程讲义，第 1 讲〈序列建模与循环神经网络〉、第 2 讲〈随时间反向传播〉、第 3 讲〈长程依赖、梯度消失与梯度裁剪〉、第 10 讲〈算例演练与全章小结〉§4.3。</li>
+<li>Pascanu, R., Mikolov, T., &amp; Bengio, Y. (2013). <a target="_blank" rel="noopener" href="https://arxiv.org/abs/1211.5063">On the Difficulty of Training Recurrent Neural Networks</a>. ICML.</li>
+</ol>
+
+    </div>
+
+    
+    
+    
+
+      <footer class="post-footer">
+          <div class="post-tags">
+              <a href="/tags/%E7%A5%9E%E7%BB%8F%E7%BD%91%E7%BB%9C/" rel="tag"># 神经网络</a>
+              <a href="/tags/%E6%9C%9F%E6%9C%AB%E5%A4%8D%E4%B9%A0/" rel="tag"># 期末复习</a>
+          </div>
+
+        
+
+
+        
+    <div class="post-nav">
+      <div class="post-nav-item">
+    <a href="/2026/12/03/sequence-modeling-lstm-gru/" rel="prev" title="神经网络期末复习 02｜LSTM 与 GRU 的门控手算">
+      <i class="fa fa-chevron-left"></i> 神经网络期末复习 02｜LSTM 与 GRU 的门控手算
+    </a></div>
+      <div class="post-nav-item"></div>
+    </div>
+      </footer>
+  </article>
+  
+  
+  
+
+
+
+          </div>
+          
+
+<script>
+  window.addEventListener('tabs:register', () => {
+    let { activeClass } = CONFIG.comments;
+    if (CONFIG.comments.storage) {
+      activeClass = localStorage.getItem('comments_active') || activeClass;
+    }
+    if (activeClass) {
+      let activeTab = document.querySelector(`a[href="#comment-${activeClass}"]`);
+      if (activeTab) {
+        activeTab.click();
+      }
+    }
+  });
+  if (CONFIG.comments.storage) {
+    window.addEventListener('tabs:click', event => {
+      if (!event.target.matches('.tabs-comment .tab-content .tab-pane')) return;
+      let commentClass = event.target.classList[1];
+      localStorage.setItem('comments_active', commentClass);
+    });
+  }
+</script>
+
+        </div>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        
+
+        
+
+<div class="copyright">
+  
+  &copy; 
+  <span itemprop="copyrightYear">2026</span>
+  <span class="with-love">
+    <i class="fa fa-heart"></i>
+  </span>
+  <span class="author" itemprop="copyrightHolder">YoungkumLee</span>
+</div>
+
+        
+
+
+
+
+
+
+
+
+      </div>
+    </footer>
+  </div>
+
+  
+  <script src="/lib/anime.min.js"></script>
+  <script src="/lib/pjax/pjax.min.js"></script>
+
+<script src="/js/utils.js"></script>
+
+
+<script src="/js/schemes/muse.js"></script>
+
+
+<script src="/js/next-boot.js"></script>
+
+  <script>
+var pjax = new Pjax({
+  selectors: [
+    'head title',
+    '#page-configurations',
+    '.content-wrap',
+    '.post-toc-wrap',
+    '.languages',
+    '#pjax'
+  ],
+  switches: {
+    '.post-toc-wrap': Pjax.switches.innerHTML
+  },
+  analytics: false,
+  cacheBust: false,
+  scrollTo : !CONFIG.bookmark.enable
+});
+
+window.addEventListener('pjax:success', () => {
+  document.querySelectorAll('script[data-pjax], script#page-configurations, #pjax script').forEach(element => {
+    var code = element.text || element.textContent || element.innerHTML || '';
+    var parent = element.parentNode;
+    parent.removeChild(element);
+    var script = document.createElement('script');
+    if (element.id) {
+      script.id = element.id;
+    }
+    if (element.className) {
+      script.className = element.className;
+    }
+    if (element.type) {
+      script.type = element.type;
+    }
+    if (element.src) {
+      script.src = element.src;
+      // Force synchronous loading of peripheral JS.
+      script.async = false;
+    }
+    if (element.dataset.pjax !== undefined) {
+      script.dataset.pjax = '';
+    }
+    if (code !== '') {
+      script.appendChild(document.createTextNode(code));
+    }
+    parent.appendChild(script);
+  });
+  NexT.boot.refresh();
+  // Define Motion Sequence & Bootstrap Motion.
+  if (CONFIG.motion.enable) {
+    NexT.motion.integrator
+      .init()
+      .add(NexT.motion.middleWares.subMenu)
+      .add(NexT.motion.middleWares.postList)
+      .bootstrap();
+  }
+  NexT.utils.updateSidebarPosition();
+});
+</script>
+
+
+
+
+  
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    <div id="pjax">
+  
+
+  
+      
+
+<script>
+  if (typeof MathJax === 'undefined') {
+    window.MathJax = {
+      loader: {
+        source: {
+          '[tex]/amsCd': '[tex]/amscd',
+          '[tex]/AMScd': '[tex]/amscd'
+        }
+      },
+      tex: {
+        inlineMath: {'[+]': [['$', '$']]},
+        tags: 'ams'
+      },
+      options: {
+        renderActions: {
+          findScript: [10, doc => {
+            document.querySelectorAll('script[type^="math/tex"]').forEach(node => {
+              const display = !!node.type.match(/; *mode=display/);
+              const math = new doc.options.MathItem(node.textContent, doc.inputJax[0], display);
+              const text = document.createTextNode('');
+              node.parentNode.replaceChild(text, node);
+              math.start = {node: text, delim: '', n: 0};
+              math.end = {node: text, delim: '', n: 0};
+              doc.math.push(math);
+            });
+          }, '', false],
+          insertedScript: [200, () => {
+            document.querySelectorAll('mjx-container').forEach(node => {
+              let target = node.parentNode;
+              if (target.nodeName.toLowerCase() === 'li') {
+                target.parentNode.classList.add('has-jax');
+              }
+            });
+          }, '', false]
+        }
+      }
+    };
+    (function () {
+      var script = document.createElement('script');
+      script.src = '//cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js';
+      script.defer = true;
+      document.head.appendChild(script);
+    })();
+  } else {
+    MathJax.startup.document.state(0);
+    MathJax.texReset();
+    MathJax.typeset();
+  }
+</script>
+
+    
+
+  
+
+    </div>
+</body>
+</html>

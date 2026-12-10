@@ -162,6 +162,226 @@
   
   
   <article itemscope itemtype="http://schema.org/Article" class="post-block" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://youngkumlee.github.io/2026/12/03/sequence-modeling-rnn-bptt/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="YoungkumLee">
+      <meta itemprop="description" content="Hi, this is Lee. I’m documenting my learning notes in this blog since 2026.">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Keep Young!">
+    </span>
+      <header class="post-header">
+        <h2 class="post-title" itemprop="name headline">
+          
+            <a href="/2026/12/03/sequence-modeling-rnn-bptt/" class="post-title-link" itemprop="url">神经网络期末复习 01｜RNN、BPTT 与梯度连乘</a>
+        </h2>
+
+        <div class="post-meta">
+            <span class="post-meta-item">
+              <span class="post-meta-item-icon">
+                <i class="far fa-calendar"></i>
+              </span>
+              <span class="post-meta-item-text">发表于</span>
+
+              <time title="创建时间：2026-12-03 04:04:00" itemprop="dateCreated datePublished" datetime="2026-12-03T04:04:00+08:00">2026-12-03</time>
+            </span>
+
+          
+
+          <span class="post-meta-item post-reading-time">约 2 分钟阅读</span>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+
+      <p class="reading-summary">从 RNN 的前向计算推到 BPTT，手算两步共享参数梯度，再用第 10 讲算例判断梯度消失、爆炸与裁剪。</p>
+      
+    </div>
+
+    
+    
+    
+  </article>
+  
+  
+  
+
+      
+  
+  
+  <article itemscope itemtype="http://schema.org/Article" class="post-block" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://youngkumlee.github.io/2026/12/03/sequence-modeling-lstm-gru/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="YoungkumLee">
+      <meta itemprop="description" content="Hi, this is Lee. I’m documenting my learning notes in this blog since 2026.">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Keep Young!">
+    </span>
+      <header class="post-header">
+        <h2 class="post-title" itemprop="name headline">
+          
+            <a href="/2026/12/03/sequence-modeling-lstm-gru/" class="post-title-link" itemprop="url">神经网络期末复习 02｜LSTM 与 GRU 的门控手算</a>
+        </h2>
+
+        <div class="post-meta">
+            <span class="post-meta-item">
+              <span class="post-meta-item-icon">
+                <i class="far fa-calendar"></i>
+              </span>
+              <span class="post-meta-item-text">发表于</span>
+
+              <time title="创建时间：2026-12-03 04:03:00" itemprop="dateCreated datePublished" datetime="2026-12-03T04:03:00+08:00">2026-12-03</time>
+            </span>
+
+          
+
+          <span class="post-meta-item post-reading-time">约 5 分钟阅读</span>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+
+      <p class="reading-summary">完整手算 LSTM 的门、细胞状态与隐藏状态，复做门值变式，再比较 LSTM 和 GRU 的直接梯度通道。</p>
+      
+    </div>
+
+    
+    
+    
+  </article>
+  
+  
+  
+
+      
+  
+  
+  <article itemscope itemtype="http://schema.org/Article" class="post-block" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://youngkumlee.github.io/2026/12/03/sequence-modeling-seq2seq-attention/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="YoungkumLee">
+      <meta itemprop="description" content="Hi, this is Lee. I’m documenting my learning notes in this blog since 2026.">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Keep Young!">
+    </span>
+      <header class="post-header">
+        <h2 class="post-title" itemprop="name headline">
+          
+            <a href="/2026/12/03/sequence-modeling-seq2seq-attention/" class="post-title-link" itemprop="url">神经网络期末复习 03｜Seq2Seq 与单头自注意力手算</a>
+        </h2>
+
+        <div class="post-meta">
+            <span class="post-meta-item">
+              <span class="post-meta-item-icon">
+                <i class="far fa-calendar"></i>
+              </span>
+              <span class="post-meta-item-text">发表于</span>
+
+              <time title="创建时间：2026-12-03 04:02:00" itemprop="dateCreated datePublished" datetime="2026-12-03T04:02:00+08:00">2026-12-03</time>
+            </span>
+
+          
+
+          <span class="post-meta-item post-reading-time">约 1 分钟阅读</span>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+
+      <p class="reading-summary">从 Seq2Seq 的固定向量瓶颈推到注意力，完整重算第 10 讲的 Q、K、V、打分、softmax 与输出，并练习换投影和缩放的变体。</p>
+      
+    </div>
+
+    
+    
+    
+  </article>
+  
+  
+  
+
+      
+  
+  
+  <article itemscope itemtype="http://schema.org/Article" class="post-block" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://youngkumlee.github.io/2026/12/03/sequence-modeling-transformer-bert-vit/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="YoungkumLee">
+      <meta itemprop="description" content="Hi, this is Lee. I’m documenting my learning notes in this blog since 2026.">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Keep Young!">
+    </span>
+      <header class="post-header">
+        <h2 class="post-title" itemprop="name headline">
+          
+            <a href="/2026/12/03/sequence-modeling-transformer-bert-vit/" class="post-title-link" itemprop="url">神经网络期末复习 04｜Transformer、BERT 与 ViT</a>
+        </h2>
+
+        <div class="post-meta">
+            <span class="post-meta-item">
+              <span class="post-meta-item-icon">
+                <i class="far fa-calendar"></i>
+              </span>
+              <span class="post-meta-item-text">发表于</span>
+
+              <time title="创建时间：2026-12-03 04:01:00" itemprop="dateCreated datePublished" datetime="2026-12-03T04:01:00+08:00">2026-12-03</time>
+            </span>
+
+          
+
+          <span class="post-meta-item post-reading-time">约 7 分钟阅读</span>
+
+        </div>
+      </header>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+
+      <p class="reading-summary">用同一组打分手算因果掩码，串起多头注意力、残差与 LayerNorm，再练 BERT 掩码监督和 ViT 切块维度题。</p>
+      
+    </div>
+
+    
+    
+    
+  </article>
+  
+  
+  
+
+      
+  
+  
+  <article itemscope itemtype="http://schema.org/Article" class="post-block" lang="zh-CN">
     <link itemprop="mainEntityOfPage" href="https://youngkumlee.github.io/2026/12/01/mdlm-math-foundations/">
 
     <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
@@ -191,7 +411,7 @@
 
           
 
-          <span class="post-meta-item post-reading-time">约 15 分钟阅读</span>
+          <span class="post-meta-item post-reading-time">约 18 分钟阅读</span>
 
         </div>
       </header>

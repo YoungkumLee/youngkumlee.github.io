@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=2">
+<meta name="theme-color" content="#222">
+<meta name="generator" content="Hexo 7.3.0">
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+<link rel="stylesheet" href="/lib/font-awesome/css/all.min.css">
+
+<script id="hexo-configurations">
+    var NexT = window.NexT || {};
+    var CONFIG = {"hostname":"youngkumlee.github.io","root":"/","scheme":"Mist","version":"7.8.0","exturl":false,"sidebar":{"position":"left","display":"remove","padding":18,"offset":12,"onmobile":false},"copycode":{"enable":false,"show_result":false,"style":null},"back2top":{"enable":true,"sidebar":false,"scrollpercent":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"fancybox":false,"mediumzoom":false,"lazyload":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"algolia":{"hits":{"per_page":10},"labels":{"input_placeholder":"Search for Posts","hits_empty":"We didn't find any results for the search: ${query}","hits_stats":"${hits} results found in ${time} ms"}},"localsearch":{"enable":false,"trigger":"auto","top_n_per_article":1,"unescape":false,"preload":false},"motion":{"enable":false,"async":false,"transition":{"post_block":"fadeIn","post_header":"slideDownIn","post_body":"slideDownIn","coll_header":"slideLeftIn","sidebar":"slideUpIn"}}};
+  </script>
+
+  <meta name="description" content="用同一组打分手算因果掩码，串起多头注意力、残差与 LayerNorm，再练 BERT 掩码监督和 ViT 切块维度题。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="神经网络期末复习 04｜Transformer、BERT 与 ViT">
+<meta property="og:url" content="https://youngkumlee.github.io/2026/12/03/sequence-modeling-transformer-bert-vit/index.html">
+<meta property="og:site_name" content="Keep Young!">
+<meta property="og:description" content="用同一组打分手算因果掩码，串起多头注意力、残差与 LayerNorm，再练 BERT 掩码监督和 ViT 切块维度题。">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-12-02T20:01:00.000Z">
+<meta property="article:modified_time" content="2026-12-10T04:24:50.292Z">
+<meta property="article:author" content="YoungkumLee">
+<meta property="article:tag" content="神经网络">
+<meta property="article:tag" content="期末复习">
+<meta name="twitter:card" content="summary">
+
+<link rel="canonical" href="https://youngkumlee.github.io/2026/12/03/sequence-modeling-transformer-bert-vit/">
+
+
+<script id="page-configurations">
+  // https://hexo.io/docs/variables.html
+  CONFIG.page = {
+    sidebar: "",
+    isHome : false,
+    isPost : true,
+    lang   : 'zh-CN'
+  };
+</script>
+
+  <title>神经网络期末复习 04｜Transformer、BERT 与 ViT | Keep Young!</title>
+  
+
+
+
+
+
+
+  <noscript>
+  <style>
+  .use-motion .brand,
+  .use-motion .menu-item,
+  .sidebar-inner,
+  .use-motion .post-block,
+  .use-motion .pagination,
+  .use-motion .comments,
+  .use-motion .post-header,
+  .use-motion .post-body,
+  .use-motion .collection-header { opacity: initial; }
+
+  .use-motion .site-title,
+  .use-motion .site-subtitle {
+    opacity: initial;
+    top: initial;
+  }
+
+  .use-motion .logo-line-before i { left: initial; }
+  .use-motion .logo-line-after i { right: initial; }
+  </style>
+</noscript>
+
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage">
+  <div class="container">
+    <div class="headband"></div>
+
+    <header class="header" itemscope itemtype="http://schema.org/WPHeader">
+      <div class="header-inner"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切换导航栏">
+      <span class="toggle-line toggle-line-first"></span>
+      <span class="toggle-line toggle-line-middle"></span>
+      <span class="toggle-line toggle-line-last"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <span class="logo-line-before"><i></i></span>
+      <span class="site-title">Keep Young!</span>
+      <span class="logo-line-after"><i></i></span>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger">
+    </div>
+  </div>
+</div>
+
+
+
+
+<nav class="site-nav" aria-label="主导航">
+  <ul id="menu" class="main-menu menu">
+        <li class="menu-item menu-item-home">
+
+    <a href="/" rel="section">首页</a>
+
+  </li>
+        <li class="menu-item menu-item-tags">
+
+    <a href="/tags/" rel="section">标签</a>
+
+  </li>
+        <li class="menu-item menu-item-categories">
+
+    <a href="/categories/" rel="section">分类</a>
+
+  </li>
+        <li class="menu-item menu-item-archives">
+
+    <a href="/archives/" rel="section">归档</a>
+
+  </li>
+  </ul>
+</nav>
+
+
+
+
+</div>
+    </header>
+
+    
+  <div class="back-to-top">
+    <i class="fa fa-arrow-up"></i>
+    <span>0%</span>
+  </div>
+
+
+    <main class="main">
+      <div class="main-inner">
+        <div class="content-wrap">
+          
+
+          <div class="content post posts-expand">
+            
+
+    
+  
+  
+  <article itemscope itemtype="http://schema.org/Article" class="post-block" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://youngkumlee.github.io/2026/12/03/sequence-modeling-transformer-bert-vit/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="YoungkumLee">
+      <meta itemprop="description" content="Hi, this is Lee. I’m documenting my learning notes in this blog since 2026.">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Keep Young!">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          神经网络期末复习 04｜Transformer、BERT 与 ViT
+        </h1>
+
+        <div class="post-meta">
+            <span class="post-meta-item">
+              <span class="post-meta-item-icon">
+                <i class="far fa-calendar"></i>
+              </span>
+              <span class="post-meta-item-text">发表于</span>
+
+              <time title="创建时间：2026-12-03 04:01:00" itemprop="dateCreated datePublished" datetime="2026-12-03T04:01:00+08:00">2026-12-03</time>
+            </span>
+
+          
+
+          <span class="post-meta-item post-reading-time">约 7 分钟阅读</span>
+            <div class="post-description">用同一组打分手算因果掩码，串起多头注意力、残差与 LayerNorm，再练 BERT 掩码监督和 ViT 切块维度题。</div>
+
+        </div>
+      </header>
+        <details class="article-toc">
+          <summary>文章目录</summary>
+          <nav aria-label="文章目录"><ol class="article-toc-list"><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#%E6%B2%BF%E7%94%A8%E5%8E%9F%E9%A2%98%E6%89%8B%E7%AE%97%E5%9B%A0%E6%9E%9C%E6%8E%A9%E7%A0%81"><span class="article-toc-list-text">沿用原题手算因果掩码</span></a></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#%E4%BB%8E%E5%8D%95%E5%A4%B4%E8%AE%A1%E7%AE%97%E5%88%B0-Transformer-%E5%9D%97"><span class="article-toc-list-text">从单头计算到 Transformer 块</span></a><ol class="article-toc-list-child"><li class="article-toc-list-item article-toc-list-level-3"><a class="article-toc-list-link" href="#LayerNorm-%E5%92%8C%E6%AE%8B%E5%B7%AE%E7%9A%84%E7%AE%80%E7%AD%94%E9%A2%98"><span class="article-toc-list-text">LayerNorm 和残差的简答题</span></a></li></ol></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#BERT%EF%BD%9C%E5%93%AA%E4%BA%9B%E4%BD%8D%E7%BD%AE%E8%A2%AB%E6%9B%BF%E6%8D%A2%EF%BC%8C%E5%93%AA%E4%BA%9B%E4%BD%8D%E7%BD%AE%E8%AE%A1%E7%AE%97%E6%8D%9F%E5%A4%B1"><span class="article-toc-list-text">BERT｜哪些位置被替换，哪些位置计算损失</span></a></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#ViT%EF%BD%9C%E5%88%87%E5%9D%97%E3%80%81%E6%8A%95%E5%BD%B1%E4%B8%8E%E5%8F%82%E6%95%B0%E9%87%8F"><span class="article-toc-list-text">ViT｜切块、投影与参数量</span></a></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#%E5%8F%82%E8%80%83%E6%96%87%E7%8C%AE"><span class="article-toc-list-text">参考文献</span></a></li></ol></nav>
+        </details>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+
+      
+        <p>Transformer 把上一篇算出的单头注意力放进完整的编码器—解码器。复习时可以沿三个问题检查计算：信息从哪些位置读取，训练在哪些位置计算损失，输入怎样变成一串词元。它们分别对应因果掩码、BERT 的 MLM 和 ViT 的图像切块。</p>
+<p>系列其他篇目。 <a href="/2026/12/03/sequence-modeling-rnn-bptt/" title="神经网络期末复习 01｜RNN、BPTT 与梯度连乘">01 RNN 与 BPTT</a> · <a href="/2026/12/03/sequence-modeling-lstm-gru/" title="神经网络期末复习 02｜LSTM 与 GRU 的门控手算">02 LSTM 与 GRU</a> · <a href="/2026/12/03/sequence-modeling-seq2seq-attention/" title="神经网络期末复习 03｜Seq2Seq 与单头自注意力手算">03 Seq2Seq 与自注意力</a></p>
+<h2 id="沿用原题手算因果掩码"><a href="#沿用原题手算因果掩码" class="headerlink" title="沿用原题手算因果掩码"></a>沿用原题手算因果掩码</h2><p>沿用第 10 讲 §4.1 的打分矩阵 <script type="math/tex">S</script>，改做解码器的因果自注意力。查询 <script type="math/tex">i</script> 只读取位置 <script type="math/tex">j\le i</script>。在 softmax 之前把 <script type="math/tex">j>i</script> 的元素置为 <script type="math/tex">-\infty</script>。</p>
+<script type="math/tex; mode=display">
+\frac{1}{\sqrt2}
+\begin{bmatrix}1&2&3\\0&1&1\\1&3&4\end{bmatrix}
++\begin{bmatrix}0&-\infty&-\infty\\0&0&-\infty\\0&0&0\end{bmatrix}
+=\begin{bmatrix}
+1/\sqrt2&-\infty&-\infty\\
+0&1/\sqrt2&-\infty\\
+1/\sqrt2&3/\sqrt2&4/\sqrt2
+\end{bmatrix}.
+</script>
+<p>由 <script type="math/tex">e^{-\infty}=0</script> 得到精确的零权重。若将未来位置的分数设为零，指数项是 <script type="math/tex">e^0=1</script>，这些位置仍参与归一化。每行保留自己的位置，因此对角线可见。</p>
+<table>
+<thead>
+<tr>
+<th>查询位置</th>
+<th>应用掩码后的权重</th>
+<th>与原题相同的 <script type="math/tex">V</script> 所得输出</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td><script type="math/tex">(1,0,0)</script></td>
+<td><script type="math/tex">(1,0)</script></td>
+</tr>
+<tr>
+<td>2</td>
+<td><script type="math/tex">(0.3302,0.6698,0)</script></td>
+<td><script type="math/tex">(0.3302,0.6698)</script></td>
+</tr>
+<tr>
+<td>3</td>
+<td><script type="math/tex">(0.0743,0.3057,0.6200)</script></td>
+<td><script type="math/tex">(0.6943,0.9257)</script></td>
+</tr>
+</tbody></table>
+<p>训练时可以把右移后的真实目标序列一次送入解码器，同时计算所有位置的预测。掩码约束每个位置可见的前缀。自回归生成时，下一步仍需等待上一步生成的词元。</p>
+<h2 id="从单头计算到-Transformer-块"><a href="#从单头计算到-Transformer-块" class="headerlink" title="从单头计算到 Transformer 块"></a>从单头计算到 Transformer 块</h2><p>原版 Transformer 编码器每层依次执行多头自注意力和位置独立的前馈层。解码器在因果自注意力与前馈层之间加入交叉注意力，由解码器提供查询，编码器输出提供键和值。多头注意力先为每个头做独立投影，再拼接各头输出并乘 <script type="math/tex">W^O</script>。若 <script type="math/tex">d_{\mathrm{model}}=512</script>、8 个头且每头输出 64 维，拼接后恢复为 512 维。若每头键向量也是 64 维，因子 <script type="math/tex">\sqrt{d_k}</script> 就是 8。结构及计算细节见 Vaswani 等人的论文 §3。</p>
+<p>第 10 讲要求的三个函数可写成如下伪代码。原版编码器采用 Post-LN，即子层输出和残差相加后再归一化。</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br></pre></td><td class="code"><pre><span class="line">scaled_dot_attention(Q, K, V, mask=0):</span><br><span class="line">    scores = Q @ transpose(K) / sqrt(width(K)) + mask</span><br><span class="line">    weights = softmax(scores, axis=keys)</span><br><span class="line">    return weights @ V</span><br><span class="line"></span><br><span class="line">multi_head(X, W):</span><br><span class="line">    heads = []</span><br><span class="line">    for head in 1..8:</span><br><span class="line">        Q = X @ W.Q[head]</span><br><span class="line">        K = X @ W.K[head]</span><br><span class="line">        V = X @ W.V[head]</span><br><span class="line">        heads.append(scaled_dot_attention(Q, K, V))</span><br><span class="line">    return concat(heads, axis=features) @ W.out</span><br><span class="line"></span><br><span class="line">encoder_block(X, W):</span><br><span class="line">    H = layer_norm_1(X + multi_head(X, W.attention))</span><br><span class="line">    F = relu(H @ W.ffn_in + W.bias_in) @ W.ffn_out + W.bias_out</span><br><span class="line">    return layer_norm_2(H + F)</span><br></pre></td></tr></table></figure>
+
+<p>前馈层对每个位置用同一组参数，变换词元内部的特征。位置之间的交互由注意力完成。单层全局自注意力的任意位置对可以直接交互，注意力矩阵的大小随序列长 <script type="math/tex">N</script> 按 <script type="math/tex">N^2</script> 增加。RNN 沿顺序串行更新隐藏状态，跨 <script type="math/tex">k</script> 个时间步需要经过 <script type="math/tex">k</script> 条时间边。</p>
+<p>原版 Transformer 的正弦位置编码把不同频率分配给不同特征维，位置向量与词元嵌入相加。</p>
+<script type="math/tex; mode=display">
+PE_{p,2i}=\sin(p/10000^{2i/d}),\qquad
+PE_{p,2i+1}=\cos(p/10000^{2i/d}).
+</script>
+<p>例如 <script type="math/tex">p=0</script> 时，偶数维为 0，奇数维为 1。对无位置编码、无掩码的自注意力重排输入行，输出行只会做相同的重排。位置编码使相同词元在不同位置获得不同的输入表示。</p>
+<h3 id="LayerNorm-和残差的简答题"><a href="#LayerNorm-和残差的简答题" class="headerlink" title="LayerNorm 和残差的简答题"></a>LayerNorm 和残差的简答题</h3><p>Transformer 中的 LayerNorm 对单个词元的特征维求均值和方差。经典全连接 BatchNorm 对每个特征沿批次求统计量，卷积版常同时纳入空间轴。第 7 讲的手算取 <script type="math/tex">x=(2,2,5)</script>、<script type="math/tex">\gamma=1</script>、<script type="math/tex">\beta=0</script>、<script type="math/tex">\epsilon=0</script>，均值为 3、方差为 2，输出约为 <script type="math/tex">(-0.7071,-0.7071,1.4142)</script>。</p>
+<p>残差加法 <script type="math/tex">u=x+F(x)</script> 的雅可比为 <script type="math/tex">I+J_F(x)</script>。其中 <script type="math/tex">I</script> 是加法节点的直接分支。若整个子层写成 <script type="math/tex">y=\operatorname{LayerNorm}(u)</script>，其雅可比还要左乘 <script type="math/tex">J_{\operatorname{LayerNorm}}(u)</script>。若题目问恒等项从哪里来，直接对加法中的 <script type="math/tex">x</script> 求导即可。</p>
+<h2 id="BERT｜哪些位置被替换，哪些位置计算损失"><a href="#BERT｜哪些位置被替换，哪些位置计算损失" class="headerlink" title="BERT｜哪些位置被替换，哪些位置计算损失"></a>BERT｜哪些位置被替换，哪些位置计算损失</h2><p>Devlin 等人提出的 BERT 使用双向 Transformer 编码器。经典自回归语言模型预测下一词并使用因果约束。原版 BERT 的掩码语言模型（MLM）可同时读被选位置的左右上下文，从受扰动的输入恢复原词。原版还用下一句预测（NSP）做句对二分类。这里的掩码替换改变输入词元，前一节的因果掩码改变注意力的可见连边。</p>
+<p>原版 MLM 先抽取约 <script type="math/tex">15\%</script> 的词元作为预测位置。对每个选中的位置，按 <script type="math/tex">80\%</script>、<script type="math/tex">10\%</script>、<script type="math/tex">10\%</script> 的概率分别使用 <script type="math/tex">[\mathrm{MASK}]</script>、随机词、原词。三种情况都用被选位置的<strong>原始词元</strong>作监督。</p>
+<p>第 8 讲例 6.26 有 20 个普通词元，抽中位置 <script type="math/tex">2,9,17</script>。若三个随机数依次为 <script type="math/tex">0.31,0.83,0.95</script>，则替换结果依次为掩码、随机词、原词。若模型给这三处原词的概率分别为 <script type="math/tex">0.5,0.2,0.8</script>，三处交叉熵之和为</p>
+<script type="math/tex; mode=display">
+-\log 0.5-\log 0.2-\log 0.8=-\log 0.08\approx2.5257.
+</script>
+<p>若题目要求在三个监督位置上取平均，损失约为 <script type="math/tex">0.8419</script>。未抽中的 17 个位置可以提供上下文。对原版 NSP，若正确类的 logit 为 <script type="math/tex">2.0</script>，另一类为 <script type="math/tex">0.5</script>，则正确类概率约 <script type="math/tex">0.8176</script>，交叉熵约 <script type="math/tex">0.2014</script>。</p>
+<p>输入可写成 <script type="math/tex">[\mathrm{CLS}]\,A\,[\mathrm{SEP}]\,B\,[\mathrm{SEP}]</script>。BERT 的 WordPiece 可将词拆成子词。每个位置把词元嵌入、句段嵌入和位置嵌入逐元素相加，三者各 <script type="math/tex">H</script> 维，和保持 <script type="math/tex">H</script> 维。预训练从无标注文本构造监督。微调时，句子或句对分类可读取 <script type="math/tex">[\mathrm{CLS}]</script> 表示，序列标注使用各词元表示，抽取式问答则用词元表示预测答案起止位置。</p>
+<h2 id="ViT｜切块、投影与参数量"><a href="#ViT｜切块、投影与参数量" class="headerlink" title="ViT｜切块、投影与参数量"></a>ViT｜切块、投影与参数量</h2><p>Dosovitskiy 等人提出的 ViT 将图像切成无重叠的 <script type="math/tex">P\times P</script> 块。若高 <script type="math/tex">H</script> 与宽 <script type="math/tex">W</script> 均能整除 <script type="math/tex">P</script>，块数 <script type="math/tex">N=(H/P)(W/P)</script>，每块展平维度 <script type="math/tex">P^2C</script>。用矩阵 <script type="math/tex">W_E\in\mathbb R^{(P^2C)\times D}</script> 将每块映射为一个 <script type="math/tex">D</script> 维词元。各图像块共享这一投影，参数总量为 <script type="math/tex">P^2CD+D</script>（每个输出特征带一个偏置）。</p>
+<table>
+<thead>
+<tr>
+<th>ViT-B&#x2F;16 的计算</th>
+<th>第 9 讲算例结果</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>输入与块大小</td>
+<td><script type="math/tex">224\times224\times3</script>，<script type="math/tex">P=16</script></td>
+</tr>
+<tr>
+<td>图像块数</td>
+<td><script type="math/tex">(224/16)^2=196</script></td>
+</tr>
+<tr>
+<td>每块展平维度</td>
+<td><script type="math/tex">16^2\times3=768</script></td>
+</tr>
+<tr>
+<td>线性投影参数量</td>
+<td><script type="math/tex">768\times768+768=590592</script></td>
+</tr>
+<tr>
+<td>拼接类别词元</td>
+<td><script type="math/tex">196\times768</script> 变成 <script type="math/tex">197\times768</script></td>
+</tr>
+<tr>
+<td>加可学习位置嵌入</td>
+<td><script type="math/tex">197\times768</script> 逐元素相加，形状保持一致</td>
+</tr>
+</tbody></table>
+<p>展平维度与模型维度在此例刚好都是 768。若改用 <script type="math/tex">D=384</script>，块内像素数仍为 768，输入编码器的形状变为 <script type="math/tex">197\times384</script>，投影参数量变为 <script type="math/tex">768\times384+384=295296</script>。若题目求全部输入嵌入参数，还要加上可学习的类别词元与位置嵌入，合计 <script type="math/tex">D+(N+1)D</script> 个额外参数。</p>
+<p>ViT 编码器的一层全局注意力即可让任意图像块与所有图像块建立连接。对步长 1、无池化的 <script type="math/tex">3\times3</script> 卷积，堆叠 <script type="math/tex">L</script> 层的理论感受野边长为 <script type="math/tex">2L+1</script>，每层增加 2。类别词元的最终表示可接分类头。扩展到图文任务时，可以分别编码文字词元与图像块，再学习对齐两边的表示。</p>
+<h2 id="参考文献"><a href="#参考文献" class="headerlink" title="参考文献"></a>参考文献</h2><ol>
+<li>《神经网络》课程讲义，第 7 讲〈注意力机制与 Transformer〉、第 8 讲〈预训练与 BERT〉、第 9 讲〈ViT 与多模态〉、第 10 讲〈算例演练与全章小结〉§4.1、§6–7。</li>
+<li>Vaswani, A., et al. (2017). <a target="_blank" rel="noopener" href="https://arxiv.org/html/1706.03762">Attention Is All You Need</a>. NeurIPS.</li>
+<li>Devlin, J., Chang, M.-W., Lee, K., &amp; Toutanova, K. (2019). <a target="_blank" rel="noopener" href="https://arxiv.org/abs/1810.04805">BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding</a>. NAACL.</li>
+<li>Dosovitskiy, A., et al. (2021). <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2010.11929">An Image Is Worth 16×16 Words: Transformers for Image Recognition at Scale</a>. ICLR.</li>
+</ol>
+
+    </div>
+
+    
+    
+    
+
+      <footer class="post-footer">
+          <div class="post-tags">
+              <a href="/tags/%E7%A5%9E%E7%BB%8F%E7%BD%91%E7%BB%9C/" rel="tag"># 神经网络</a>
+              <a href="/tags/%E6%9C%9F%E6%9C%AB%E5%A4%8D%E4%B9%A0/" rel="tag"># 期末复习</a>
+          </div>
+
+        
+
+
+        
+    <div class="post-nav">
+      <div class="post-nav-item">
+    <a href="/2026/12/01/mdlm-math-foundations/" rel="prev" title="MDLM 的数学基础｜从掩码态到训练损失">
+      <i class="fa fa-chevron-left"></i> MDLM 的数学基础｜从掩码态到训练损失
+    </a></div>
+      <div class="post-nav-item">
+    <a href="/2026/12/03/sequence-modeling-seq2seq-attention/" rel="next" title="神经网络期末复习 03｜Seq2Seq 与单头自注意力手算">
+      神经网络期末复习 03｜Seq2Seq 与单头自注意力手算 <i class="fa fa-chevron-right"></i>
+    </a></div>
+    </div>
+      </footer>
+  </article>
+  
+  
+  
+
+
+
+          </div>
+          
+
+<script>
+  window.addEventListener('tabs:register', () => {
+    let { activeClass } = CONFIG.comments;
+    if (CONFIG.comments.storage) {
+      activeClass = localStorage.getItem('comments_active') || activeClass;
+    }
+    if (activeClass) {
+      let activeTab = document.querySelector(`a[href="#comment-${activeClass}"]`);
+      if (activeTab) {
+        activeTab.click();
+      }
+    }
+  });
+  if (CONFIG.comments.storage) {
+    window.addEventListener('tabs:click', event => {
+      if (!event.target.matches('.tabs-comment .tab-content .tab-pane')) return;
+      let commentClass = event.target.classList[1];
+      localStorage.setItem('comments_active', commentClass);
+    });
+  }
+</script>
+
+        </div>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        
+
+        
+
+<div class="copyright">
+  
+  &copy; 
+  <span itemprop="copyrightYear">2026</span>
+  <span class="with-love">
+    <i class="fa fa-heart"></i>
+  </span>
+  <span class="author" itemprop="copyrightHolder">YoungkumLee</span>
+</div>
+
+        
+
+
+
+
+
+
+
+
+      </div>
+    </footer>
+  </div>
+
+  
+  <script src="/lib/anime.min.js"></script>
+  <script src="/lib/pjax/pjax.min.js"></script>
+
+<script src="/js/utils.js"></script>
+
+
+<script src="/js/schemes/muse.js"></script>
+
+
+<script src="/js/next-boot.js"></script>
+
+  <script>
+var pjax = new Pjax({
+  selectors: [
+    'head title',
+    '#page-configurations',
+    '.content-wrap',
+    '.post-toc-wrap',
+    '.languages',
+    '#pjax'
+  ],
+  switches: {
+    '.post-toc-wrap': Pjax.switches.innerHTML
+  },
+  analytics: false,
+  cacheBust: false,
+  scrollTo : !CONFIG.bookmark.enable
+});
+
+window.addEventListener('pjax:success', () => {
+  document.querySelectorAll('script[data-pjax], script#page-configurations, #pjax script').forEach(element => {
+    var code = element.text || element.textContent || element.innerHTML || '';
+    var parent = element.parentNode;
+    parent.removeChild(element);
+    var script = document.createElement('script');
+    if (element.id) {
+      script.id = element.id;
+    }
+    if (element.className) {
+      script.className = element.className;
+    }
+    if (element.type) {
+      script.type = element.type;
+    }
+    if (element.src) {
+      script.src = element.src;
+      // Force synchronous loading of peripheral JS.
+      script.async = false;
+    }
+    if (element.dataset.pjax !== undefined) {
+      script.dataset.pjax = '';
+    }
+    if (code !== '') {
+      script.appendChild(document.createTextNode(code));
+    }
+    parent.appendChild(script);
+  });
+  NexT.boot.refresh();
+  // Define Motion Sequence & Bootstrap Motion.
+  if (CONFIG.motion.enable) {
+    NexT.motion.integrator
+      .init()
+      .add(NexT.motion.middleWares.subMenu)
+      .add(NexT.motion.middleWares.postList)
+      .bootstrap();
+  }
+  NexT.utils.updateSidebarPosition();
+});
+</script>
+
+
+
+
+  
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    <div id="pjax">
+  
+
+  
+      
+
+<script>
+  if (typeof MathJax === 'undefined') {
+    window.MathJax = {
+      loader: {
+        source: {
+          '[tex]/amsCd': '[tex]/amscd',
+          '[tex]/AMScd': '[tex]/amscd'
+        }
+      },
+      tex: {
+        inlineMath: {'[+]': [['$', '$']]},
+        tags: 'ams'
+      },
+      options: {
+        renderActions: {
+          findScript: [10, doc => {
+            document.querySelectorAll('script[type^="math/tex"]').forEach(node => {
+              const display = !!node.type.match(/; *mode=display/);
+              const math = new doc.options.MathItem(node.textContent, doc.inputJax[0], display);
+              const text = document.createTextNode('');
+              node.parentNode.replaceChild(text, node);
+              math.start = {node: text, delim: '', n: 0};
+              math.end = {node: text, delim: '', n: 0};
+              doc.math.push(math);
+            });
+          }, '', false],
+          insertedScript: [200, () => {
+            document.querySelectorAll('mjx-container').forEach(node => {
+              let target = node.parentNode;
+              if (target.nodeName.toLowerCase() === 'li') {
+                target.parentNode.classList.add('has-jax');
+              }
+            });
+          }, '', false]
+        }
+      }
+    };
+    (function () {
+      var script = document.createElement('script');
+      script.src = '//cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js';
+      script.defer = true;
+      document.head.appendChild(script);
+    })();
+  } else {
+    MathJax.startup.document.state(0);
+    MathJax.texReset();
+    MathJax.typeset();
+  }
+</script>
+
+    
+
+  
+
+    </div>
+</body>
+</html>

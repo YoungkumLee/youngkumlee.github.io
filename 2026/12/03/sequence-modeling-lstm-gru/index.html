@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=2">
+<meta name="theme-color" content="#222">
+<meta name="generator" content="Hexo 7.3.0">
+  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon-next.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32-next.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16-next.png">
+  <link rel="mask-icon" href="/images/logo.svg" color="#222">
+
+<link rel="stylesheet" href="/css/main.css">
+
+
+<link rel="stylesheet" href="/lib/font-awesome/css/all.min.css">
+
+<script id="hexo-configurations">
+    var NexT = window.NexT || {};
+    var CONFIG = {"hostname":"youngkumlee.github.io","root":"/","scheme":"Mist","version":"7.8.0","exturl":false,"sidebar":{"position":"left","display":"remove","padding":18,"offset":12,"onmobile":false},"copycode":{"enable":false,"show_result":false,"style":null},"back2top":{"enable":true,"sidebar":false,"scrollpercent":false},"bookmark":{"enable":false,"color":"#222","save":"auto"},"fancybox":false,"mediumzoom":false,"lazyload":false,"pangu":false,"comments":{"style":"tabs","active":null,"storage":true,"lazyload":false,"nav":null},"algolia":{"hits":{"per_page":10},"labels":{"input_placeholder":"Search for Posts","hits_empty":"We didn't find any results for the search: ${query}","hits_stats":"${hits} results found in ${time} ms"}},"localsearch":{"enable":false,"trigger":"auto","top_n_per_article":1,"unescape":false,"preload":false},"motion":{"enable":false,"async":false,"transition":{"post_block":"fadeIn","post_header":"slideDownIn","post_body":"slideDownIn","coll_header":"slideLeftIn","sidebar":"slideUpIn"}}};
+  </script>
+
+  <meta name="description" content="完整手算 LSTM 的门、细胞状态与隐藏状态，复做门值变式，再比较 LSTM 和 GRU 的直接梯度通道。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="神经网络期末复习 02｜LSTM 与 GRU 的门控手算">
+<meta property="og:url" content="https://youngkumlee.github.io/2026/12/03/sequence-modeling-lstm-gru/index.html">
+<meta property="og:site_name" content="Keep Young!">
+<meta property="og:description" content="完整手算 LSTM 的门、细胞状态与隐藏状态，复做门值变式，再比较 LSTM 和 GRU 的直接梯度通道。">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-12-02T20:03:00.000Z">
+<meta property="article:modified_time" content="2026-12-10T04:24:47.911Z">
+<meta property="article:author" content="YoungkumLee">
+<meta property="article:tag" content="神经网络">
+<meta property="article:tag" content="期末复习">
+<meta name="twitter:card" content="summary">
+
+<link rel="canonical" href="https://youngkumlee.github.io/2026/12/03/sequence-modeling-lstm-gru/">
+
+
+<script id="page-configurations">
+  // https://hexo.io/docs/variables.html
+  CONFIG.page = {
+    sidebar: "",
+    isHome : false,
+    isPost : true,
+    lang   : 'zh-CN'
+  };
+</script>
+
+  <title>神经网络期末复习 02｜LSTM 与 GRU 的门控手算 | Keep Young!</title>
+  
+
+
+
+
+
+
+  <noscript>
+  <style>
+  .use-motion .brand,
+  .use-motion .menu-item,
+  .sidebar-inner,
+  .use-motion .post-block,
+  .use-motion .pagination,
+  .use-motion .comments,
+  .use-motion .post-header,
+  .use-motion .post-body,
+  .use-motion .collection-header { opacity: initial; }
+
+  .use-motion .site-title,
+  .use-motion .site-subtitle {
+    opacity: initial;
+    top: initial;
+  }
+
+  .use-motion .logo-line-before i { left: initial; }
+  .use-motion .logo-line-after i { right: initial; }
+  </style>
+</noscript>
+
+</head>
+
+<body itemscope itemtype="http://schema.org/WebPage">
+  <div class="container">
+    <div class="headband"></div>
+
+    <header class="header" itemscope itemtype="http://schema.org/WPHeader">
+      <div class="header-inner"><div class="site-brand-container">
+  <div class="site-nav-toggle">
+    <div class="toggle" aria-label="切换导航栏">
+      <span class="toggle-line toggle-line-first"></span>
+      <span class="toggle-line toggle-line-middle"></span>
+      <span class="toggle-line toggle-line-last"></span>
+    </div>
+  </div>
+
+  <div class="site-meta">
+
+    <a href="/" class="brand" rel="start">
+      <span class="logo-line-before"><i></i></span>
+      <span class="site-title">Keep Young!</span>
+      <span class="logo-line-after"><i></i></span>
+    </a>
+  </div>
+
+  <div class="site-nav-right">
+    <div class="toggle popup-trigger">
+    </div>
+  </div>
+</div>
+
+
+
+
+<nav class="site-nav" aria-label="主导航">
+  <ul id="menu" class="main-menu menu">
+        <li class="menu-item menu-item-home">
+
+    <a href="/" rel="section">首页</a>
+
+  </li>
+        <li class="menu-item menu-item-tags">
+
+    <a href="/tags/" rel="section">标签</a>
+
+  </li>
+        <li class="menu-item menu-item-categories">
+
+    <a href="/categories/" rel="section">分类</a>
+
+  </li>
+        <li class="menu-item menu-item-archives">
+
+    <a href="/archives/" rel="section">归档</a>
+
+  </li>
+  </ul>
+</nav>
+
+
+
+
+</div>
+    </header>
+
+    
+  <div class="back-to-top">
+    <i class="fa fa-arrow-up"></i>
+    <span>0%</span>
+  </div>
+
+
+    <main class="main">
+      <div class="main-inner">
+        <div class="content-wrap">
+          
+
+          <div class="content post posts-expand">
+            
+
+    
+  
+  
+  <article itemscope itemtype="http://schema.org/Article" class="post-block" lang="zh-CN">
+    <link itemprop="mainEntityOfPage" href="https://youngkumlee.github.io/2026/12/03/sequence-modeling-lstm-gru/">
+
+    <span hidden itemprop="author" itemscope itemtype="http://schema.org/Person">
+      <meta itemprop="image" content="/images/avatar.gif">
+      <meta itemprop="name" content="YoungkumLee">
+      <meta itemprop="description" content="Hi, this is Lee. I’m documenting my learning notes in this blog since 2026.">
+    </span>
+
+    <span hidden itemprop="publisher" itemscope itemtype="http://schema.org/Organization">
+      <meta itemprop="name" content="Keep Young!">
+    </span>
+      <header class="post-header">
+        <h1 class="post-title" itemprop="name headline">
+          神经网络期末复习 02｜LSTM 与 GRU 的门控手算
+        </h1>
+
+        <div class="post-meta">
+            <span class="post-meta-item">
+              <span class="post-meta-item-icon">
+                <i class="far fa-calendar"></i>
+              </span>
+              <span class="post-meta-item-text">发表于</span>
+
+              <time title="创建时间：2026-12-03 04:03:00" itemprop="dateCreated datePublished" datetime="2026-12-03T04:03:00+08:00">2026-12-03</time>
+            </span>
+
+          
+
+          <span class="post-meta-item post-reading-time">约 5 分钟阅读</span>
+            <div class="post-description">完整手算 LSTM 的门、细胞状态与隐藏状态，复做门值变式，再比较 LSTM 和 GRU 的直接梯度通道。</div>
+
+        </div>
+      </header>
+        <details class="article-toc">
+          <summary>文章目录</summary>
+          <nav aria-label="文章目录"><ol class="article-toc-list"><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#LSTM-%E7%9A%84%E5%9B%9B%E4%B8%AA%E9%A2%84%E6%BF%80%E6%B4%BB%E4%B8%8E%E4%B8%A4%E6%AC%A1%E7%8A%B6%E6%80%81%E8%AE%A1%E7%AE%97"><span class="article-toc-list-text">LSTM 的四个预激活与两次状态计算</span></a></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#%E7%AC%AC-10-%E8%AE%B2-%C2%A74-2%EF%BD%9CLSTM-%E4%B8%80%E6%AD%A5%E5%89%8D%E5%90%91"><span class="article-toc-list-text">第 10 讲 §4.2｜LSTM 一步前向</span></a></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#%E9%97%A8%E5%8F%96-0-%E6%88%96-1-%E7%9A%84%E5%8F%98%E5%BC%8F"><span class="article-toc-list-text">门取 0 或 1 的变式</span></a></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#%E6%81%92%E5%AE%9A%E8%AF%AF%E5%B7%AE%E9%80%9A%E9%81%93%E7%9A%84%E5%AF%BC%E6%95%B0"><span class="article-toc-list-text">恒定误差通道的导数</span></a></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#GRU-%E4%B8%8E-LSTM-%E7%9A%84%E5%8C%BA%E5%88%AB%E4%B9%9F%E8%83%BD%E5%87%BA%E6%89%8B%E7%AE%97"><span class="article-toc-list-text">GRU 与 LSTM 的区别也能出手算</span></a></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#%E5%8F%82%E8%80%83%E6%96%87%E7%8C%AE"><span class="article-toc-list-text">参考文献</span></a></li></ol></nav>
+        </details>
+
+    
+    
+    
+    <div class="post-body" itemprop="articleBody">
+
+      
+        <p>LSTM 一步前向有两个答案，细胞状态 <script type="math/tex">c_t</script> 和隐藏状态 <script type="math/tex">h_t</script>。第 10 讲 §4.2 先考四个仿射计算，再考逐元素保留、写入和输出。换门值以后，先判断它影响哪条路径，再代入计算。</p>
+<p>系列其他篇目。 <a href="/2026/12/03/sequence-modeling-rnn-bptt/" title="神经网络期末复习 01｜RNN、BPTT 与梯度连乘">01 RNN 与 BPTT</a> · <a href="/2026/12/03/sequence-modeling-seq2seq-attention/" title="神经网络期末复习 03｜Seq2Seq 与单头自注意力手算">03 Seq2Seq 与自注意力</a> · <a href="/2026/12/03/sequence-modeling-transformer-bert-vit/" title="神经网络期末复习 04｜Transformer、BERT 与 ViT">04 Transformer、BERT 与 ViT</a></p>
+<h2 id="LSTM-的四个预激活与两次状态计算"><a href="#LSTM-的四个预激活与两次状态计算" class="headerlink" title="LSTM 的四个预激活与两次状态计算"></a>LSTM 的四个预激活与两次状态计算</h2><p>设 <script type="math/tex">u_t=[h_{t-1};x_t]</script>，四组仿射变换各有一套权重和偏置。三个门使用 sigmoid，将每维输出映射成比例。候选记忆使用 tanh，既能写入正值，也能写入负值。</p>
+<script type="math/tex; mode=display">
+\begin{aligned}
+f_t&=\sigma(W_fu_t+b_f),&
+i_t&=\sigma(W_iu_t+b_i),\\
+\tilde c_t&=\tanh(W_gu_t+b_g),&
+o_t&=\sigma(W_ou_t+b_o),\\
+c_t&=f_t\odot c_{t-1}+i_t\odot\tilde c_t,&
+h_t&=o_t\odot\tanh(c_t).
+\end{aligned}
+</script>
+<p><script type="math/tex">f_t</script> 控制旧记忆保留，<script type="math/tex">i_t</script> 控制候选写入，<script type="math/tex">o_t</script> 控制向隐藏状态暴露多少记忆。符号 <script type="math/tex">\odot</script> 表示对应分量相乘。隐藏维度为 <script type="math/tex">n</script>、输入维度为 <script type="math/tex">d</script> 时，四组权重都是 <script type="math/tex">n\times(n+d)</script>。早期 LSTM 提出恒定误差通道，后来 Gers 等人引入遗忘门。这里使用课程中的带遗忘门、无窥孔连接版本。</p>
+<h2 id="第-10-讲-§4-2｜LSTM-一步前向"><a href="#第-10-讲-§4-2｜LSTM-一步前向" class="headerlink" title="第 10 讲 §4.2｜LSTM 一步前向"></a>第 10 讲 §4.2｜LSTM 一步前向</h2><p>题目给定 <script type="math/tex">h_{t-1}=(0,0)</script>、<script type="math/tex">c_{t-1}=(1,1)</script>、<script type="math/tex">x_t=(1,0)</script>，全部偏置为零。四个权重矩阵仅第三列可能非零，并且题面指定这列乘 <script type="math/tex">x_t</script> 的第一维。因此本题的拼接列向量是 <script type="math/tex">u_t=(0,0,1,0)^\top</script>。课程中也会用 <script type="math/tex">[x_t;h_{t-1}]</script> 写通式，换顺序时矩阵列需要同步重排。</p>
+<table>
+<thead>
+<tr>
+<th>中间量</th>
+<th>仿射变换的结果</th>
+<th>激活后的结果</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>遗忘门 <script type="math/tex">f_t</script></td>
+<td><script type="math/tex">(1,0)</script></td>
+<td><script type="math/tex">(0.7311,0.5000)</script></td>
+</tr>
+<tr>
+<td>输入门 <script type="math/tex">i_t</script></td>
+<td><script type="math/tex">(1,1)</script></td>
+<td><script type="math/tex">(0.7311,0.7311)</script></td>
+</tr>
+<tr>
+<td>候选 <script type="math/tex">\tilde c_t</script></td>
+<td><script type="math/tex">(0.5,0.5)</script></td>
+<td><script type="math/tex">(0.4621,0.4621)</script></td>
+</tr>
+<tr>
+<td>输出门 <script type="math/tex">o_t</script></td>
+<td><script type="math/tex">(0,1)</script></td>
+<td><script type="math/tex">(0.5000,0.7311)</script></td>
+</tr>
+</tbody></table>
+<p>因此旧记忆保留项是 <script type="math/tex">(0.7311,0.5000)</script>，新记忆写入项是 <script type="math/tex">(0.3378,0.3378)</script>。</p>
+<script type="math/tex; mode=display">
+\begin{aligned}
+c_t&\approx (0.7311,0.5000)+(0.3378,0.3378)
+      =(1.0689,0.8378),\\
+h_t&\approx \big(0.5\tanh(1.0689),\ 0.7311\tanh(0.8378)\big)
+      =(0.3945,0.5005).
+\end{aligned}
+</script>
+<p>第一维的细胞状态更大，第二维的隐藏状态反而更大，因为第二维的输出门开得更多。正好可以用这个例子解释同一步的记忆量与输出量为何会不同。细胞状态由两项相加，第一维超过了 1。隐藏状态经过 tanh 和输出门，每维绝对值仍小于 1。</p>
+<h2 id="门取-0-或-1-的变式"><a href="#门取-0-或-1-的变式" class="headerlink" title="门取 0 或 1 的变式"></a>门取 0 或 1 的变式</h2><p>保持本题其它值固定，将指定门直接置为题给的极值。标准 sigmoid 对有限输入严格取值于 <script type="math/tex">(0,1)</script>，考试中的 <script type="math/tex">0</script>、<script type="math/tex">1</script> 可以作为理想极限或显式指定值代入。</p>
+<table>
+<thead>
+<tr>
+<th>改动</th>
+<th>新的 <script type="math/tex">c_t</script></th>
+<th>新的 <script type="math/tex">h_t</script></th>
+</tr>
+</thead>
+<tbody><tr>
+<td><script type="math/tex">f_t=(1,1)</script>，完全保留旧记忆</td>
+<td><script type="math/tex">(1.3378,1.3378)</script></td>
+<td><script type="math/tex">(0.4356,0.6369)</script></td>
+</tr>
+<tr>
+<td><script type="math/tex">f_t=(0,0)</script>，仅留下新写入</td>
+<td><script type="math/tex">(0.3378,0.3378)</script></td>
+<td><script type="math/tex">(0.1628,0.2380)</script></td>
+</tr>
+<tr>
+<td><script type="math/tex">i_t=(0,0)</script>，停止写入</td>
+<td><script type="math/tex">(0.7311,0.5000)</script></td>
+<td><script type="math/tex">(0.3119,0.3378)</script></td>
+</tr>
+<tr>
+<td><script type="math/tex">o_t=(0,0)</script>，关闭当步输出</td>
+<td><script type="math/tex">(1.0689,0.8378)</script></td>
+<td><script type="math/tex">(0,0)</script></td>
+</tr>
+</tbody></table>
+<p>关闭 <script type="math/tex">o_t</script> 后，当前步的细胞状态仍保留。后续门会接收 <script type="math/tex">h_t</script>，因此未来步骤可能受本次关闭影响。若后续每步都直接指定 <script type="math/tex">f=(1,1)</script>、<script type="math/tex">i=(0,0)</script>，则每次都得到 <script type="math/tex">c_{s+1}=c_s</script>，所以 <script type="math/tex">c_{t+99}=c_t</script>。</p>
+<h2 id="恒定误差通道的导数"><a href="#恒定误差通道的导数" class="headerlink" title="恒定误差通道的导数"></a>恒定误差通道的导数</h2><p>把 <script type="math/tex">h_{t-1}</script> 与 <script type="math/tex">c_{t-1}</script> 视作 LSTM 单元的两个状态输入。固定 <script type="math/tex">h_{t-1}</script> 与 <script type="math/tex">x_t</script> 时，门值和候选对这个单元的 <script type="math/tex">c_{t-1}</script> 输入保持固定。细胞状态直连边上的局部雅可比为</p>
+<script type="math/tex; mode=display">
+\left.\frac{\partial c_t}{\partial c_{t-1}}\right|_{h_{t-1},x_t}
+=\operatorname{diag}(f_t).
+</script>
+<p>沿细胞状态直连路径传 <script type="math/tex">m</script> 步，雅可比贡献为</p>
+<script type="math/tex; mode=display">
+\operatorname{diag}\!\left(f_{t+m}\odot f_{t+m-1}\odot\cdots\odot f_{t+1}\right).
+</script>
+<p>例如两维的遗忘门恒为 <script type="math/tex">(1,0.9)</script>，5 步后直接通道的缩放是 <script type="math/tex">\operatorname{diag}(1,0.59049)</script>。若每维遗忘门恒为 <script type="math/tex">0.5</script>，长程梯度仍会衰减。完整计算图还包含 <script type="math/tex">c_{t-1}</script> 经 <script type="math/tex">h_{t-1}</script> 影响后续门的路径。若损失从 <script type="math/tex">h_t</script> 进入细胞状态，首先要经过输出门与 <script type="math/tex">\tanh'(c_t)</script>。作答时写明上式描述的是细胞状态直连路径。</p>
+<h2 id="GRU-与-LSTM-的区别也能出手算"><a href="#GRU-与-LSTM-的区别也能出手算" class="headerlink" title="GRU 与 LSTM 的区别也能出手算"></a>GRU 与 LSTM 的区别也能出手算</h2><p>沿用第 5 讲的约定，更新门 <script type="math/tex">z_t</script> 给<strong>旧状态</strong>加权。GRU 只有一个状态 <script type="math/tex">h_t</script>。先算重置门和更新门，再用重置后的历史算候选，最后用更新门混合。</p>
+<script type="math/tex; mode=display">
+\begin{aligned}
+r_t&=\sigma(W_r[h_{t-1};x_t]+b_r),\\
+z_t&=\sigma(W_z[h_{t-1};x_t]+b_z),\\
+\tilde h_t&=\tanh(W[r_t\odot h_{t-1};x_t]+b),\\
+h_t&=z_t\odot h_{t-1}+(1-z_t)\odot\tilde h_t.
+\end{aligned}
+</script>
+<p>第 5 讲例 6.13 中，仿射结果激活后得到 <script type="math/tex">r_t=z_t=(0.5,0.5)</script>，旧状态为 <script type="math/tex">(1,0)</script>，输入为 <script type="math/tex">(0,1)</script>。候选层读到的历史变成 <script type="math/tex">(0.5,0)</script>，题给权重选取拼接结果的第一、第四分量，故候选为 <script type="math/tex">(\tanh(0.5),\tanh(1))</script>。两项各半加权，得 <script type="math/tex">h_t\approx(0.7311,0.3808)</script>。</p>
+<p>若 <script type="math/tex">r_t=0</script>，候选只读当前输入，最终状态仍可通过 <script type="math/tex">z_t\odot h_{t-1}</script> 保留旧值。若 <script type="math/tex">z_t=1</script>，直接复制旧值。若题目采用 <script type="math/tex">z_t</script> 加权候选的约定，应按给定公式解释两个极限。</p>
+<table>
+<thead>
+<tr>
+<th>对比</th>
+<th>LSTM</th>
+<th>GRU</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>状态</td>
+<td>细胞状态 <script type="math/tex">c_t</script> 与隐藏状态 <script type="math/tex">h_t</script></td>
+<td>单一隐藏状态 <script type="math/tex">h_t</script></td>
+</tr>
+<tr>
+<td>门</td>
+<td>遗忘、输入、输出</td>
+<td>重置、更新</td>
+</tr>
+<tr>
+<td>新旧混合</td>
+<td><script type="math/tex">f_t</script>、<script type="math/tex">i_t</script> 分别控制</td>
+<td>每一维用 <script type="math/tex">z_t</script>、<script type="math/tex">1-z_t</script> 做凸组合</td>
+</tr>
+<tr>
+<td>直接梯度通道</td>
+<td><script type="math/tex">\operatorname{diag}(f_t)</script></td>
+<td><script type="math/tex">\operatorname{diag}(z_t)</script></td>
+</tr>
+<tr>
+<td>参数量，每组一个偏置</td>
+<td><script type="math/tex">4n(n+d+1)</script></td>
+<td><script type="math/tex">3n(n+d+1)</script></td>
+</tr>
+</tbody></table>
+<h2 id="参考文献"><a href="#参考文献" class="headerlink" title="参考文献"></a>参考文献</h2><ol>
+<li>《神经网络》课程讲义，第 4 讲〈长短期记忆网络〉、第 5 讲〈门控循环单元〉、第 10 讲〈算例演练与全章小结〉§4.2 与 §6。</li>
+<li>Hochreiter, S., &amp; Schmidhuber, J. (1997). <a target="_blank" rel="noopener" href="https://pubmed.ncbi.nlm.nih.gov/9377276/">Long Short-Term Memory</a>. Neural Computation.</li>
+<li>Gers, F. A., Schmidhuber, J., &amp; Cummins, F. (2000). <a target="_blank" rel="noopener" href="https://pubmed.ncbi.nlm.nih.gov/11032042/">Learning to Forget: Continual Prediction with LSTM</a>. Neural Computation.</li>
+</ol>
+
+    </div>
+
+    
+    
+    
+
+      <footer class="post-footer">
+          <div class="post-tags">
+              <a href="/tags/%E7%A5%9E%E7%BB%8F%E7%BD%91%E7%BB%9C/" rel="tag"># 神经网络</a>
+              <a href="/tags/%E6%9C%9F%E6%9C%AB%E5%A4%8D%E4%B9%A0/" rel="tag"># 期末复习</a>
+          </div>
+
+        
+
+
+        
+    <div class="post-nav">
+      <div class="post-nav-item">
+    <a href="/2026/12/03/sequence-modeling-seq2seq-attention/" rel="prev" title="神经网络期末复习 03｜Seq2Seq 与单头自注意力手算">
+      <i class="fa fa-chevron-left"></i> 神经网络期末复习 03｜Seq2Seq 与单头自注意力手算
+    </a></div>
+      <div class="post-nav-item">
+    <a href="/2026/12/03/sequence-modeling-rnn-bptt/" rel="next" title="神经网络期末复习 01｜RNN、BPTT 与梯度连乘">
+      神经网络期末复习 01｜RNN、BPTT 与梯度连乘 <i class="fa fa-chevron-right"></i>
+    </a></div>
+    </div>
+      </footer>
+  </article>
+  
+  
+  
+
+
+
+          </div>
+          
+
+<script>
+  window.addEventListener('tabs:register', () => {
+    let { activeClass } = CONFIG.comments;
+    if (CONFIG.comments.storage) {
+      activeClass = localStorage.getItem('comments_active') || activeClass;
+    }
+    if (activeClass) {
+      let activeTab = document.querySelector(`a[href="#comment-${activeClass}"]`);
+      if (activeTab) {
+        activeTab.click();
+      }
+    }
+  });
+  if (CONFIG.comments.storage) {
+    window.addEventListener('tabs:click', event => {
+      if (!event.target.matches('.tabs-comment .tab-content .tab-pane')) return;
+      let commentClass = event.target.classList[1];
+      localStorage.setItem('comments_active', commentClass);
+    });
+  }
+</script>
+
+        </div>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        
+
+        
+
+<div class="copyright">
+  
+  &copy; 
+  <span itemprop="copyrightYear">2026</span>
+  <span class="with-love">
+    <i class="fa fa-heart"></i>
+  </span>
+  <span class="author" itemprop="copyrightHolder">YoungkumLee</span>
+</div>
+
+        
+
+
+
+
+
+
+
+
+      </div>
+    </footer>
+  </div>
+
+  
+  <script src="/lib/anime.min.js"></script>
+  <script src="/lib/pjax/pjax.min.js"></script>
+
+<script src="/js/utils.js"></script>
+
+
+<script src="/js/schemes/muse.js"></script>
+
+
+<script src="/js/next-boot.js"></script>
+
+  <script>
+var pjax = new Pjax({
+  selectors: [
+    'head title',
+    '#page-configurations',
+    '.content-wrap',
+    '.post-toc-wrap',
+    '.languages',
+    '#pjax'
+  ],
+  switches: {
+    '.post-toc-wrap': Pjax.switches.innerHTML
+  },
+  analytics: false,
+  cacheBust: false,
+  scrollTo : !CONFIG.bookmark.enable
+});
+
+window.addEventListener('pjax:success', () => {
+  document.querySelectorAll('script[data-pjax], script#page-configurations, #pjax script').forEach(element => {
+    var code = element.text || element.textContent || element.innerHTML || '';
+    var parent = element.parentNode;
+    parent.removeChild(element);
+    var script = document.createElement('script');
+    if (element.id) {
+      script.id = element.id;
+    }
+    if (element.className) {
+      script.className = element.className;
+    }
+    if (element.type) {
+      script.type = element.type;
+    }
+    if (element.src) {
+      script.src = element.src;
+      // Force synchronous loading of peripheral JS.
+      script.async = false;
+    }
+    if (element.dataset.pjax !== undefined) {
+      script.dataset.pjax = '';
+    }
+    if (code !== '') {
+      script.appendChild(document.createTextNode(code));
+    }
+    parent.appendChild(script);
+  });
+  NexT.boot.refresh();
+  // Define Motion Sequence & Bootstrap Motion.
+  if (CONFIG.motion.enable) {
+    NexT.motion.integrator
+      .init()
+      .add(NexT.motion.middleWares.subMenu)
+      .add(NexT.motion.middleWares.postList)
+      .bootstrap();
+  }
+  NexT.utils.updateSidebarPosition();
+});
+</script>
+
+
+
+
+  
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    <div id="pjax">
+  
+
+  
+      
+
+<script>
+  if (typeof MathJax === 'undefined') {
+    window.MathJax = {
+      loader: {
+        source: {
+          '[tex]/amsCd': '[tex]/amscd',
+          '[tex]/AMScd': '[tex]/amscd'
+        }
+      },
+      tex: {
+        inlineMath: {'[+]': [['$', '$']]},
+        tags: 'ams'
+      },
+      options: {
+        renderActions: {
+          findScript: [10, doc => {
+            document.querySelectorAll('script[type^="math/tex"]').forEach(node => {
+              const display = !!node.type.match(/; *mode=display/);
+              const math = new doc.options.MathItem(node.textContent, doc.inputJax[0], display);
+              const text = document.createTextNode('');
+              node.parentNode.replaceChild(text, node);
+              math.start = {node: text, delim: '', n: 0};
+              math.end = {node: text, delim: '', n: 0};
+              doc.math.push(math);
+            });
+          }, '', false],
+          insertedScript: [200, () => {
+            document.querySelectorAll('mjx-container').forEach(node => {
+              let target = node.parentNode;
+              if (target.nodeName.toLowerCase() === 'li') {
+                target.parentNode.classList.add('has-jax');
+              }
+            });
+          }, '', false]
+        }
+      }
+    };
+    (function () {
+      var script = document.createElement('script');
+      script.src = '//cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js';
+      script.defer = true;
+      document.head.appendChild(script);
+    })();
+  } else {
+    MathJax.startup.document.state(0);
+    MathJax.texReset();
+    MathJax.typeset();
+  }
+</script>
+
+    
+
+  
+
+    </div>
+</body>
+</html>
