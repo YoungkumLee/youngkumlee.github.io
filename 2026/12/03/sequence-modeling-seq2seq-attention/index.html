@@ -27,12 +27,16 @@
 <meta property="og:site_name" content="Keep Young!">
 <meta property="og:description" content="从 Seq2Seq 的固定向量瓶颈推到注意力，完整重算第 10 讲的 Q、K、V、打分、softmax 与输出，并练习换投影和缩放的变体。">
 <meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://youngkumlee.github.io/images/sequence-modeling/seq2seq.png">
+<meta property="og:image" content="https://youngkumlee.github.io/images/sequence-modeling/bahdanau.png">
+<meta property="og:image" content="https://youngkumlee.github.io/images/sequence-modeling/scaled-dot-product.png">
 <meta property="article:published_time" content="2026-12-02T20:02:00.000Z">
-<meta property="article:modified_time" content="2026-12-10T04:24:49.094Z">
+<meta property="article:modified_time" content="2026-12-10T04:54:53.374Z">
 <meta property="article:author" content="YoungkumLee">
 <meta property="article:tag" content="神经网络">
 <meta property="article:tag" content="期末复习">
 <meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://youngkumlee.github.io/images/sequence-modeling/seq2seq.png">
 
 <link rel="canonical" href="https://youngkumlee.github.io/2026/12/03/sequence-modeling-seq2seq-attention/">
 
@@ -197,7 +201,7 @@
       </header>
         <details class="article-toc">
           <summary>文章目录</summary>
-          <nav aria-label="文章目录"><ol class="article-toc-list"><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#Seq2Seq-%E4%B8%BA%E4%BB%80%E4%B9%88%E9%9C%80%E8%A6%81%E6%B3%A8%E6%84%8F%E5%8A%9B"><span class="article-toc-list-text">Seq2Seq 为什么需要注意力</span></a></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#%E8%87%AA%E6%B3%A8%E6%84%8F%E5%8A%9B%E7%9A%84%E5%BD%A2%E7%8A%B6%E4%B8%8E%E7%BC%A9%E6%94%BE"><span class="article-toc-list-text">自注意力的形状与缩放</span></a></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#%E7%AC%AC-10-%E8%AE%B2-%C2%A74-1%EF%BD%9C%E5%AE%8C%E6%95%B4%E7%9A%84%E4%BA%94%E6%AD%A5%E5%89%8D%E5%90%91"><span class="article-toc-list-text">第 10 讲 §4.1｜完整的五步前向</span></a></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#%E6%8D%A2%E6%8A%95%E5%BD%B1%E5%92%8C%E6%94%B9%E7%BC%A9%E6%94%BE%E7%9A%84%E5%8F%98%E5%BC%8F"><span class="article-toc-list-text">换投影和改缩放的变式</span></a></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#%E5%8F%82%E8%80%83%E6%96%87%E7%8C%AE"><span class="article-toc-list-text">参考文献</span></a></li></ol></nav>
+          <nav aria-label="文章目录"><ol class="article-toc-list"><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#Seq2Seq-%E4%B8%BA%E4%BB%80%E4%B9%88%E9%9C%80%E8%A6%81%E6%B3%A8%E6%84%8F%E5%8A%9B"><span class="article-toc-list-text">Seq2Seq 为什么需要注意力</span></a><ol class="article-toc-list-child"><li class="article-toc-list-item article-toc-list-level-3"><a class="article-toc-list-link" href="#%E4%BB%8E%E5%9B%BA%E5%AE%9A%E5%90%91%E9%87%8F%E5%88%B0%E6%AF%8F%E6%AD%A5%E9%87%8D%E7%AE%97%E7%9A%84%E4%B8%8A%E4%B8%8B%E6%96%87"><span class="article-toc-list-text">从固定向量到每步重算的上下文</span></a></li></ol></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#%E8%87%AA%E6%B3%A8%E6%84%8F%E5%8A%9B%E7%9A%84%E5%BD%A2%E7%8A%B6%E4%B8%8E%E7%BC%A9%E6%94%BE"><span class="article-toc-list-text">自注意力的形状与缩放</span></a></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#%E7%AC%AC-10-%E8%AE%B2-%C2%A74-1%EF%BD%9C%E5%AE%8C%E6%95%B4%E7%9A%84%E4%BA%94%E6%AD%A5%E5%89%8D%E5%90%91"><span class="article-toc-list-text">第 10 讲 §4.1｜完整的五步前向</span></a></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#%E6%8D%A2%E6%8A%95%E5%BD%B1%E5%92%8C%E6%94%B9%E7%BC%A9%E6%94%BE%E7%9A%84%E5%8F%98%E5%BC%8F"><span class="article-toc-list-text">换投影和改缩放的变式</span></a></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#%E5%8F%82%E8%80%83%E6%96%87%E7%8C%AE"><span class="article-toc-list-text">参考文献</span></a></li></ol></nav>
         </details>
 
     
@@ -209,18 +213,34 @@
         <p>给三个输入词元和三组投影矩阵，第 10 讲 §4.1 要求把单头自注意力完整算一遍。作答时先标出哪个位置发出查询、哪个位置提供值，再依次写出 <script type="math/tex">Q,K,V,S,S',A,Z</script>。从矩阵的行列含义出发，可以同时检查乘法方向、缩放维度和 softmax 的归一化轴。</p>
 <p>系列其他篇目。 <a href="/2026/12/03/sequence-modeling-rnn-bptt/" title="神经网络期末复习 01｜RNN、BPTT 与梯度连乘">01 RNN 与 BPTT</a> · <a href="/2026/12/03/sequence-modeling-lstm-gru/" title="神经网络期末复习 02｜LSTM 与 GRU 的门控手算">02 LSTM 与 GRU</a> · <a href="/2026/12/03/sequence-modeling-transformer-bert-vit/" title="神经网络期末复习 04｜Transformer、BERT 与 ViT">04 Transformer、BERT 与 ViT</a></p>
 <h2 id="Seq2Seq-为什么需要注意力"><a href="#Seq2Seq-为什么需要注意力" class="headerlink" title="Seq2Seq 为什么需要注意力"></a>Seq2Seq 为什么需要注意力</h2><p>在经典 RNN 编码器—解码器中，输入 <script type="math/tex">(x_1,\ldots,x_S)</script> 先被编码为固定维度的向量 <script type="math/tex">v</script>，通常取末步隐藏状态。解码器以 <script type="math/tex">v</script> 为条件，从 BOS 开始逐个预测输出，生成 EOS 时停止。因此输入与输出可以有不同长度。</p>
+<figure class="article-figure">
+  <a href="/images/sequence-modeling/seq2seq.png"><img src="/images/sequence-modeling/seq2seq.png" alt="RNN 编码器—解码器原图。下方编码器从左向右读入源序列得到 C，上方各解码步骤都接收 C。" width="689" height="711" style="max-width:min(100%,450px)" loading="lazy" decoding="async"></a>
+  <figcaption>下方编码器末端的 C 就是本文的固定向量 v，上方的虚线标明每个目标步都以同一个向量为条件。<a target="_blank" rel="noopener" href="https://aclanthology.org/D14-1179.pdf#page=2">Cho 等（2014），图 1</a>。</figcaption>
+</figure>
+
 <script type="math/tex; mode=display">
 p(y_{1:T}\mid x_{1:S})
 =\prod_{i=1}^{T}p(y_i\mid v,y_{<i}).
 </script>
-<p>教师强制在训练时用真实的 <script type="math/tex">y_{i-1}</script> 作为下一步输入，推理用模型已经选出的词。训练和推理所见前缀不同，生成错误可能沿后续步骤累积，这就是暴露偏差。贪心每次只保留一个候选前缀，束搜索则扩展并保留累计对数概率较高的 <script type="math/tex">B</script> 个前缀。以不做长度归一化为例，前缀 <script type="math/tex">a</script> 的概率为 <script type="math/tex">0.6</script>，接 EOS 的条件概率为 <script type="math/tex">0.4</script>，路径概率为 <script type="math/tex">0.24</script>。若另一前缀 <script type="math/tex">b</script> 的概率为 <script type="math/tex">0.4</script>，接 EOS 的概率为 <script type="math/tex">0.9</script>，则路径概率为 <script type="math/tex">0.36</script>。束宽 2 可以比较这两条路径，贪心第一步已经选了 <script type="math/tex">a</script>。Sutskever 等人的 Seq2Seq 实验还曾将源句倒序以缩短某些对齐词对的时间距离，目标句顺序保持正常。</p>
-<p>固定向量 <script type="math/tex">v</script> 要为解码的所有步骤提供源句信息。Bahdanau 等人的做法让每个目标步根据解码状态重新选择源句位置，计算随目标位置变化的上下文向量。一般形式是打分、归一化、加权求和。</p>
+<p><strong>例 6.16｜固定向量的容量估算。</strong> 取 <script type="math/tex">n=256</script> 维，假设每维能存 <script type="math/tex">b</script> 位有效信息，则容量估计为 <script type="math/tex">256b</script> 位。取 <script type="math/tex">b=4</script> 得 1024 位，取 <script type="math/tex">b\approx1.19</script> 得约 305 位。这是讲义用来说明压缩瓶颈的量级估算，<script type="math/tex">b</script> 是设定的有效精度。</p>
+<p><strong>例 6.17｜逐步交叉熵。</strong> 词表顺序为 <script type="math/tex">(\mathrm A,\mathrm B,\mathrm{EOS})</script>，目标是 <script type="math/tex">[\mathrm B,\mathrm A,\mathrm{EOS}]</script>。在第 2 步，若模型给出的概率是 <script type="math/tex">(0.1,0.2,0.7)</script>，真实词 <script type="math/tex">\mathrm A</script> 对应第一项 <script type="math/tex">0.1</script>，所以此步损失是 <script type="math/tex">-\ln 0.1\approx2.303</script>。若真实词为 <script type="math/tex">\mathrm B</script>，取第二项 <script type="math/tex">0.2</script>，才得到 <script type="math/tex">1.609</script>。完整序列的损失还要加上另两步真实词的负对数概率。</p>
+<p>教师强制在训练时用真实的 <script type="math/tex">y_{i-1}</script> 作为下一步输入，推理用模型已经选出的词。训练和推理所见前缀不同，生成错误可能沿后续步骤累积，这就是暴露偏差。</p>
+<p><strong>例 6.18｜从 BOS 贪心解码到 EOS。</strong> 词表顺序为 <script type="math/tex">(\mathrm{BOS},\mathrm a,\mathrm b,\mathrm{EOS})</script>。输入 BOS 后预测 <script type="math/tex">(0,0.6,0.3,0.1)</script>，选 <script type="math/tex">\mathrm a</script>。把 <script type="math/tex">\mathrm a</script> 输入下一步得到 <script type="math/tex">(0,0.1,0.2,0.7)</script>，选 EOS 并停止，成品序列为 <script type="math/tex">[\mathrm a]</script>。若第一步的真实目标是 <script type="math/tex">\mathrm b</script>，第二步训练时会看到 <script type="math/tex">\mathrm b</script>，而这次生成实际输入的是 <script type="math/tex">\mathrm a</script>。</p>
+<p><strong>例 6.19｜错误累积。</strong> 假设各步独立且正确率均为 <script type="math/tex">0.95</script>，连续 50 步全对的概率为 <script type="math/tex">0.95^{50}\approx0.077</script>，至少错一步的概率约为 <script type="math/tex">92.3\%</script>。独立性和固定正确率都是这道题的简化条件。</p>
+<p>贪心每次只保留一个候选前缀，束搜索则扩展并保留累计对数概率较高的 <script type="math/tex">B</script> 个前缀。以不做长度归一化为例，前缀 <script type="math/tex">a</script> 的概率为 <script type="math/tex">0.6</script>，接 EOS 的条件概率为 <script type="math/tex">0.4</script>，路径概率为 <script type="math/tex">0.24</script>。若另一前缀 <script type="math/tex">b</script> 的概率为 <script type="math/tex">0.4</script>，接 EOS 的概率为 <script type="math/tex">0.9</script>，则路径概率为 <script type="math/tex">0.36</script>。束宽 2 可以比较这两条路径，贪心第一步已经选了 <script type="math/tex">a</script>。Sutskever 等人的 Seq2Seq 实验还曾将源句倒序以缩短某些对齐词对的时间距离，目标句顺序保持正常。</p>
+<h3 id="从固定向量到每步重算的上下文"><a href="#从固定向量到每步重算的上下文" class="headerlink" title="从固定向量到每步重算的上下文"></a>从固定向量到每步重算的上下文</h3><p>固定向量 <script type="math/tex">v</script> 要为解码的所有步骤提供源句信息。Bahdanau 等人的做法让每个目标步根据解码状态重新选择源句位置，计算随目标位置变化的上下文向量。一般形式是打分、归一化、加权求和。</p>
+<figure class="article-figure">
+  <a href="/images/sequence-modeling/bahdanau.png"><img src="/images/sequence-modeling/bahdanau.png" alt="加性注意力原图。底部为双向 RNN 编码器状态，各位置的状态经对齐权重加权后送到当前解码步。" width="510" height="680" style="max-width:min(100%,370px)" loading="lazy" decoding="async"></a>
+  <figcaption>带 α 权重的箭头把各源位置的信息汇到加号处，得到当前解码步的上下文。例 6.21 用点积打分演示归一化与加权步骤。<a target="_blank" rel="noopener" href="https://arxiv.org/pdf/1409.0473#page=3">Bahdanau 等（2015），图 1</a>。</figcaption>
+</figure>
+
 <script type="math/tex; mode=display">
 e_{ij}=a(s_{i-1},h_j),\qquad
 \alpha_{ij}=\frac{\exp(e_{ij})}{\sum_{\ell=1}^{S}\exp(e_{i\ell})},
 \qquad c_i=\sum_{j=1}^{S}\alpha_{ij}h_j.
 </script>
 <p>这里 <script type="math/tex">i</script> 是目标步，<script type="math/tex">j</script> 是源位置。加性注意力可取 <script type="math/tex">a(s,h)=v_a^\top\tanh(W_as+U_ah)</script>。Transformer 的缩放点积注意力用查询与键的点积衡量相关性，再将权重用于加权值向量。</p>
+<p><strong>例 6.21｜用点积算上下文。</strong> 取解码查询 <script type="math/tex">s=(1,0)^\top</script>，源位置的向量依次为 <script type="math/tex">h_1=(1,0)^\top</script>、<script type="math/tex">h_2=(0,1)^\top</script>、<script type="math/tex">h_3=(1,1)^\top</script>。三次点积给出 <script type="math/tex">(1,0,1)</script>，softmax 后得到 <script type="math/tex">\alpha=(e,1,e)/(2e+1)</script>。加权求和得到 <script type="math/tex">c\approx(0.8446,0.5777)^\top</script>。<script type="math/tex">h_2</script> 与查询正交，打分是零，但其指数为 <script type="math/tex">1</script>，仍分到约 <script type="math/tex">0.1554</script> 的注意力。</p>
 <table>
 <thead>
 <tr>
@@ -245,7 +265,12 @@ e_{ij}=a(s_{i-1},h_j),\qquad
 <td>编码器输出</td>
 </tr>
 </tbody></table>
-<h2 id="自注意力的形状与缩放"><a href="#自注意力的形状与缩放" class="headerlink" title="自注意力的形状与缩放"></a>自注意力的形状与缩放</h2><p>令 <script type="math/tex">X\in\mathbb R^{N\times d}</script>，每行一个词元。单头自注意力的计算为</p>
+<h2 id="自注意力的形状与缩放"><a href="#自注意力的形状与缩放" class="headerlink" title="自注意力的形状与缩放"></a>自注意力的形状与缩放</h2><figure class="article-figure">
+  <a href="/images/sequence-modeling/scaled-dot-product.png"><img src="/images/sequence-modeling/scaled-dot-product.png" alt="缩放点积注意力。Q 和 K 先相乘，然后缩放，可选地加掩码，做 softmax 后再与 V 相乘。" width="325" height="580" style="max-width:min(100%,235px)" loading="lazy" decoding="async"></a>
+  <figcaption>从下往上读。第一处矩阵乘得到打分，最后一处使用归一化后的权重加权值向量。下方讲义算例先从输入投影出 Q、K、V，再按图继续。<a target="_blank" rel="noopener" href="https://arxiv.org/pdf/1706.03762#page=4">Vaswani 等（2017），图 2 左</a>。</figcaption>
+</figure>
+
+<p>令 <script type="math/tex">X\in\mathbb R^{N\times d}</script>，每行一个词元。单头自注意力的计算为</p>
 <script type="math/tex; mode=display">
 Q=XW^Q,\qquad K=XW^K,\qquad V=XW^V,\qquad
 S=QK^\top,\qquad S'=\frac S{\sqrt{d_k}},\qquad
@@ -281,6 +306,7 @@ A=\operatorname{softmax}_{\mathrm{row}}(S'),\qquad Z=AV.
 </tr>
 </tbody></table>
 <p>缩放使用键的维数 <script type="math/tex">d_k</script>。在 <script type="math/tex">q_\ell,k_\ell</script> 独立、零均值、单位方差且各维独立的简化假设下，<script type="math/tex">q_\ell k_\ell</script> 的方差为 1，因此 <script type="math/tex">q^\top k</script> 的方差为 <script type="math/tex">d_k</script>。除以 <script type="math/tex">\sqrt{d_k}</script> 后方差为 1，有助于缓解维度变大时 softmax 过度尖锐的问题。该动机来自 Transformer 原论文 §3.2.1。</p>
+<p><strong>例 6.20｜同一行打分，比较缩放前后。</strong> 给定打分 <script type="math/tex">(2,4,8)</script>，直接做 softmax 得 <script type="math/tex">(0.00243,0.01794,0.97963)</script>。取 <script type="math/tex">d_k=4</script> 时先除以 <script type="math/tex">2</script>，新打分 <script type="math/tex">(1,2,4)</script> 给出 <script type="math/tex">(0.04201,0.11420,0.84379)</script>。第三个位置的打分排名保持第一，概率从约 <script type="math/tex">98.0\%</script> 降到约 <script type="math/tex">84.4\%</script>。</p>
 <h2 id="第-10-讲-§4-1｜完整的五步前向"><a href="#第-10-讲-§4-1｜完整的五步前向" class="headerlink" title="第 10 讲 §4.1｜完整的五步前向"></a>第 10 讲 §4.1｜完整的五步前向</h2><p>题目给定</p>
 <script type="math/tex; mode=display">
 X=\begin{bmatrix}1&0\\0&1\\1&1\end{bmatrix},\quad
@@ -298,7 +324,7 @@ Q=\begin{bmatrix}1&1\\0&1\\1&2\end{bmatrix},
 S=QK^\top=\begin{bmatrix}1&2&3\\0&1&1\\1&3&4\end{bmatrix}.
 </script>
 <p><strong>第三步，缩放。</strong> <script type="math/tex">d_k=2</script>，每个元素除以 <script type="math/tex">\sqrt2</script>。第一行得到 <script type="math/tex">(0.7071,1.4142,2.1213)</script>。</p>
-<p><strong>第四步，逐行 softmax。</strong> 第一行先整体减去最大值 <script type="math/tex">3/\sqrt2</script>，softmax 的结果保持一致。指数项因此为 <script type="math/tex">(e^{-2/\sqrt2},e^{-1/\sqrt2},1)</script>，再除以三者之和。</p>
+<p><strong>第四步，逐行 softmax。</strong> 第 7 讲例 6.23 直接给出了这里的第一行打分 <script type="math/tex">(1,2,3)</script>、<script type="math/tex">d_k=2</script> 和三个值向量。第一行缩放后整体减去最大值 <script type="math/tex">3/\sqrt2</script>，指数项变为 <script type="math/tex">(e^{-2/\sqrt2},e^{-1/\sqrt2},1)</script>，再除以三者之和。得 <script type="math/tex">A_{1,:}\approx(0.1400,0.2840,0.5760)</script>。</p>
 <script type="math/tex; mode=display">
 A\approx\begin{bmatrix}
 0.1400&0.2840&0.5760\\
@@ -314,7 +340,7 @@ Z=AV\approx\begin{bmatrix}
 0.6943&0.9257
 \end{bmatrix}.
 </script>
-<p>第一行对位置 3 分配最大权重，因为第一行的最大打分是 <script type="math/tex">S_{13}=3</script>。整张矩阵的最大打分是 <script type="math/tex">S_{33}=4</script>，它归属于第 3 个查询。每行权重非负且和为 1，所以输出是<strong>值向量</strong>的凸组合，本题恰好也是输入向量的凸组合。每行输出的特征数由 <script type="math/tex">d_v</script> 决定。</p>
+<p><strong>例 6.32｜输出是值向量的凸组合。</strong> 对照第 10 讲，第一行对位置 3 分配最大权重，因为本行的最大打分为 <script type="math/tex">S_{13}=3</script>。整张打分矩阵的最大值 <script type="math/tex">S_{33}=4</script> 属于第 3 个查询。第一行输出 <script type="math/tex">z_1\approx(0.7160,0.8600)</script>，三个系数非负且和为 1，因此落在三个值向量构成的三角形内。这里 <script type="math/tex">V=X</script>，所以这三个顶点也是输入向量。</p>
 <h2 id="换投影和改缩放的变式"><a href="#换投影和改缩放的变式" class="headerlink" title="换投影和改缩放的变式"></a>换投影和改缩放的变式</h2><p><strong>把 <script type="math/tex">W^K</script> 换成单位阵。</strong> 此时 <script type="math/tex">K=X</script>，<script type="math/tex">q_1=(1,1)</script> 对三个键的打分变为 <script type="math/tex">(1,1,2)</script>。前两个分数相等，所以它们分到同样的权重。</p>
 <script type="math/tex; mode=display">
 A_{1,:}\approx(0.2483,0.2483,0.5035),\qquad
@@ -349,6 +375,7 @@ z_1\approx(0.7517,0.7517).
 <p>考场上可以用 <script type="math/tex">S_{ij}</script> 验一处点积，用 <script type="math/tex">\sum_j A_{ij}=1</script> 验归一化，用 <script type="math/tex">z_i=\sum_j A_{ij}v_j</script> 验输出。因果掩码插在缩放与 softmax 之间，下一篇沿用本题矩阵重算。</p>
 <h2 id="参考文献"><a href="#参考文献" class="headerlink" title="参考文献"></a>参考文献</h2><ol>
 <li>《神经网络》课程讲义，第 6 讲〈序列到序列学习〉、第 7 讲〈注意力机制与 Transformer〉、第 10 讲〈算例演练与全章小结〉§4.1 与 §6。</li>
+<li>Cho, K., et al. (2014). <a target="_blank" rel="noopener" href="https://aclanthology.org/D14-1179/">Learning Phrase Representations using RNN Encoder–Decoder for Statistical Machine Translation</a>. EMNLP.</li>
 <li>Sutskever, I., Vinyals, O., &amp; Le, Q. V. (2014). <a target="_blank" rel="noopener" href="https://arxiv.org/abs/1409.3215">Sequence to Sequence Learning with Neural Networks</a>. NeurIPS.</li>
 <li>Bahdanau, D., Cho, K., &amp; Bengio, Y. (2015). <a target="_blank" rel="noopener" href="https://arxiv.org/abs/1409.0473">Neural Machine Translation by Jointly Learning to Align and Translate</a>. ICLR.</li>
 <li>Vaswani, A., et al. (2017). <a target="_blank" rel="noopener" href="https://arxiv.org/html/1706.03762">Attention Is All You Need</a>. NeurIPS.</li>

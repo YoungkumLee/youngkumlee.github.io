@@ -27,12 +27,17 @@
 <meta property="og:site_name" content="Keep Young!">
 <meta property="og:description" content="用同一组打分手算因果掩码，串起多头注意力、残差与 LayerNorm，再练 BERT 掩码监督和 ViT 切块维度题。">
 <meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://youngkumlee.github.io/images/sequence-modeling/transformer.png">
+<meta property="og:image" content="https://youngkumlee.github.io/images/sequence-modeling/mha.png">
+<meta property="og:image" content="https://youngkumlee.github.io/images/sequence-modeling/bert.png">
+<meta property="og:image" content="https://youngkumlee.github.io/images/sequence-modeling/vit.png">
 <meta property="article:published_time" content="2026-12-02T20:01:00.000Z">
-<meta property="article:modified_time" content="2026-12-10T04:24:50.292Z">
+<meta property="article:modified_time" content="2026-12-10T04:54:51.959Z">
 <meta property="article:author" content="YoungkumLee">
 <meta property="article:tag" content="神经网络">
 <meta property="article:tag" content="期末复习">
 <meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://youngkumlee.github.io/images/sequence-modeling/transformer.png">
 
 <link rel="canonical" href="https://youngkumlee.github.io/2026/12/03/sequence-modeling-transformer-bert-vit/">
 
@@ -190,7 +195,7 @@
 
           
 
-          <span class="post-meta-item post-reading-time">约 7 分钟阅读</span>
+          <span class="post-meta-item post-reading-time">约 9 分钟阅读</span>
             <div class="post-description">用同一组打分手算因果掩码，串起多头注意力、残差与 LayerNorm，再练 BERT 掩码监督和 ViT 切块维度题。</div>
 
         </div>
@@ -208,7 +213,33 @@
       
         <p>Transformer 把上一篇算出的单头注意力放进完整的编码器—解码器。复习时可以沿三个问题检查计算：信息从哪些位置读取，训练在哪些位置计算损失，输入怎样变成一串词元。它们分别对应因果掩码、BERT 的 MLM 和 ViT 的图像切块。</p>
 <p>系列其他篇目。 <a href="/2026/12/03/sequence-modeling-rnn-bptt/" title="神经网络期末复习 01｜RNN、BPTT 与梯度连乘">01 RNN 与 BPTT</a> · <a href="/2026/12/03/sequence-modeling-lstm-gru/" title="神经网络期末复习 02｜LSTM 与 GRU 的门控手算">02 LSTM 与 GRU</a> · <a href="/2026/12/03/sequence-modeling-seq2seq-attention/" title="神经网络期末复习 03｜Seq2Seq 与单头自注意力手算">03 Seq2Seq 与自注意力</a></p>
-<h2 id="沿用原题手算因果掩码"><a href="#沿用原题手算因果掩码" class="headerlink" title="沿用原题手算因果掩码"></a>沿用原题手算因果掩码</h2><p>沿用第 10 讲 §4.1 的打分矩阵 <script type="math/tex">S</script>，改做解码器的因果自注意力。查询 <script type="math/tex">i</script> 只读取位置 <script type="math/tex">j\le i</script>。在 softmax 之前把 <script type="math/tex">j>i</script> 的元素置为 <script type="math/tex">-\infty</script>。</p>
+<h2 id="沿用原题手算因果掩码"><a href="#沿用原题手算因果掩码" class="headerlink" title="沿用原题手算因果掩码"></a>沿用原题手算因果掩码</h2><p><strong>例 6.25｜先做第 7 讲原题。</strong> 给定已缩放的打分矩阵 <script type="math/tex">S'=\begin{bmatrix}2&1&0\\1&3&1\\0&1&2\end{bmatrix}</script>。屏蔽未来位置后，逐行对剩余分数做 softmax，保留被屏蔽位置的零权重。</p>
+<table>
+<thead>
+<tr>
+<th>查询位置</th>
+<th>可见打分</th>
+<th>掩码后的完整权重</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td><script type="math/tex">(2)</script></td>
+<td><script type="math/tex">(1,0,0)</script></td>
+</tr>
+<tr>
+<td>2</td>
+<td><script type="math/tex">(1,3)</script></td>
+<td><script type="math/tex">(0.1192,0.8808,0)</script></td>
+</tr>
+<tr>
+<td>3</td>
+<td><script type="math/tex">(0,1,2)</script></td>
+<td><script type="math/tex">(0.0900,0.2447,0.6652)</script></td>
+</tr>
+</tbody></table>
+<p>第二行的分母是 <script type="math/tex">e^1+e^3</script>，第三行的分母是 <script type="math/tex">1+e^1+e^2</script>。这道题给出的分数已缩放，可以直接加掩码。</p>
+<p>沿用第 10 讲 §4.1 的打分矩阵 <script type="math/tex">S</script>，改做解码器的因果自注意力。查询 <script type="math/tex">i</script> 只读取位置 <script type="math/tex">j\le i</script>。在 softmax 之前把 <script type="math/tex">j>i</script> 的元素置为 <script type="math/tex">-\infty</script>。</p>
 <script type="math/tex; mode=display">
 \frac{1}{\sqrt2}
 \begin{bmatrix}1&2&3\\0&1&1\\1&3&4\end{bmatrix}
@@ -246,6 +277,17 @@
 </tbody></table>
 <p>训练时可以把右移后的真实目标序列一次送入解码器，同时计算所有位置的预测。掩码约束每个位置可见的前缀。自回归生成时，下一步仍需等待上一步生成的词元。</p>
 <h2 id="从单头计算到-Transformer-块"><a href="#从单头计算到-Transformer-块" class="headerlink" title="从单头计算到 Transformer 块"></a>从单头计算到 Transformer 块</h2><p>原版 Transformer 编码器每层依次执行多头自注意力和位置独立的前馈层。解码器在因果自注意力与前馈层之间加入交叉注意力，由解码器提供查询，编码器输出提供键和值。多头注意力先为每个头做独立投影，再拼接各头输出并乘 <script type="math/tex">W^O</script>。若 <script type="math/tex">d_{\mathrm{model}}=512</script>、8 个头且每头输出 64 维，拼接后恢复为 512 维。若每头键向量也是 64 维，因子 <script type="math/tex">\sqrt{d_k}</script> 就是 8。结构及计算细节见 Vaswani 等人的论文 §3。</p>
+<figure class="article-figure">
+  <a href="/images/sequence-modeling/transformer.png"><img src="/images/sequence-modeling/transformer.png" alt="Transformer 原论文架构图。左侧是编码器，右侧解码器先做因果自注意力，再读取编码器输出进行交叉注意力。" width="961" height="1375" style="max-width:min(100%,475px)" loading="lazy" decoding="async"></a>
+  <figcaption>右侧底部的 Masked Multi-Head Attention 对应上一节的因果掩码。沿左侧编码器的输出线进入右侧中层，可以找到交叉注意力的键和值来自哪里。<a target="_blank" rel="noopener" href="https://arxiv.org/pdf/1706.03762#page=3">Vaswani 等（2017），图 1</a>。</figcaption>
+</figure>
+
+<figure class="article-figure">
+  <a href="/images/sequence-modeling/mha.png"><img src="/images/sequence-modeling/mha.png" alt="多头注意力的三组线性投影将 Q、K、V 分给不同的头，各头输出拼接后再做线性投影。" width="563" height="680" style="max-width:min(100%,350px)" loading="lazy" decoding="async"></a>
+  <figcaption>每个头分别执行上一篇手算的缩放点积注意力，Concat 拼接的是各头的输出向量。<a target="_blank" rel="noopener" href="https://arxiv.org/pdf/1706.03762#page=4">Vaswani 等（2017），图 2 右</a>。</figcaption>
+</figure>
+
+<p><strong>第 7 讲｜核对多头注意力的参数量。</strong> 在 8 头、模型宽度 512、每头宽度 64 的配置中，一个头的三组输入投影有 <script type="math/tex">3\times512\times64</script> 个权重，8 个头一共有 <script type="math/tex">3\times512^2=786{,}432</script> 个权重。拼接是把 8 个宽度为 64 的向量排在一起，之后的输出投影 <script type="math/tex">W^O</script> 再贡献 <script type="math/tex">512^2=262{,}144</script> 个权重。合计 <script type="math/tex">1{,}048{,}576</script> 个权重，偏置单独计算。</p>
 <p>第 10 讲要求的三个函数可写成如下伪代码。原版编码器采用 Post-LN，即子层输出和残差相加后再归一化。</p>
 <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br></pre></td><td class="code"><pre><span class="line">scaled_dot_attention(Q, K, V, mask=0):</span><br><span class="line">    scores = Q @ transpose(K) / sqrt(width(K)) + mask</span><br><span class="line">    weights = softmax(scores, axis=keys)</span><br><span class="line">    return weights @ V</span><br><span class="line"></span><br><span class="line">multi_head(X, W):</span><br><span class="line">    heads = []</span><br><span class="line">    for head in 1..8:</span><br><span class="line">        Q = X @ W.Q[head]</span><br><span class="line">        K = X @ W.K[head]</span><br><span class="line">        V = X @ W.V[head]</span><br><span class="line">        heads.append(scaled_dot_attention(Q, K, V))</span><br><span class="line">    return concat(heads, axis=features) @ W.out</span><br><span class="line"></span><br><span class="line">encoder_block(X, W):</span><br><span class="line">    H = layer_norm_1(X + multi_head(X, W.attention))</span><br><span class="line">    F = relu(H @ W.ffn_in + W.bias_in) @ W.ffn_out + W.bias_out</span><br><span class="line">    return layer_norm_2(H + F)</span><br></pre></td></tr></table></figure>
 
@@ -255,23 +297,35 @@
 PE_{p,2i}=\sin(p/10000^{2i/d}),\qquad
 PE_{p,2i+1}=\cos(p/10000^{2i/d}).
 </script>
-<p>例如 <script type="math/tex">p=0</script> 时，偶数维为 0，奇数维为 1。对无位置编码、无掩码的自注意力重排输入行，输出行只会做相同的重排。位置编码使相同词元在不同位置获得不同的输入表示。</p>
-<h3 id="LayerNorm-和残差的简答题"><a href="#LayerNorm-和残差的简答题" class="headerlink" title="LayerNorm 和残差的简答题"></a>LayerNorm 和残差的简答题</h3><p>Transformer 中的 LayerNorm 对单个词元的特征维求均值和方差。经典全连接 BatchNorm 对每个特征沿批次求统计量，卷积版常同时纳入空间轴。第 7 讲的手算取 <script type="math/tex">x=(2,2,5)</script>、<script type="math/tex">\gamma=1</script>、<script type="math/tex">\beta=0</script>、<script type="math/tex">\epsilon=0</script>，均值为 3、方差为 2，输出约为 <script type="math/tex">(-0.7071,-0.7071,1.4142)</script>。</p>
+<p><strong>例 6.22｜两个位置的正弦编码。</strong> 取 <script type="math/tex">d=4</script>，两对维度的角频率依次为 <script type="math/tex">1</script> 和 <script type="math/tex">10000^{-1/2}=0.01</script>。代入 <script type="math/tex">p=0</script>，得到 <script type="math/tex">PE_0=(0,1,0,1)</script>。代入 <script type="math/tex">p=1</script>，得到 <script type="math/tex">PE_1=(\sin1,\cos1,\sin0.01,\cos0.01)\approx(0.84147,0.54030,0.01000,0.99995)</script>。相邻位置变化更明显的是高频维。对无位置编码、无掩码的自注意力重排输入行，输出行只会做相同的重排。位置编码使相同词元在不同位置获得不同的输入表示。</p>
+<h3 id="LayerNorm-和残差的简答题"><a href="#LayerNorm-和残差的简答题" class="headerlink" title="LayerNorm 和残差的简答题"></a>LayerNorm 和残差的简答题</h3><p>Transformer 中的 LayerNorm 对单个词元的特征维求均值和方差。经典全连接 BatchNorm 对每个特征沿批次求统计量，卷积版常同时纳入空间轴。<strong>例 6.24</strong> 取 <script type="math/tex">x=(2,2,5)</script>、<script type="math/tex">\gamma=1</script>、<script type="math/tex">\beta=0</script>、<script type="math/tex">\epsilon=0</script>。均值 <script type="math/tex">\mu=(2+2+5)/3=3</script>，方差为 <script type="math/tex">(1+1+4)/3=2</script>，输出约为 <script type="math/tex">(-0.7071,-0.7071,1.4142)</script>。用精确分数验算，标准化后均值为 <script type="math/tex">0</script>，方差为 <script type="math/tex">1</script>。</p>
 <p>残差加法 <script type="math/tex">u=x+F(x)</script> 的雅可比为 <script type="math/tex">I+J_F(x)</script>。其中 <script type="math/tex">I</script> 是加法节点的直接分支。若整个子层写成 <script type="math/tex">y=\operatorname{LayerNorm}(u)</script>，其雅可比还要左乘 <script type="math/tex">J_{\operatorname{LayerNorm}}(u)</script>。若题目问恒等项从哪里来，直接对加法中的 <script type="math/tex">x</script> 求导即可。</p>
 <h2 id="BERT｜哪些位置被替换，哪些位置计算损失"><a href="#BERT｜哪些位置被替换，哪些位置计算损失" class="headerlink" title="BERT｜哪些位置被替换，哪些位置计算损失"></a>BERT｜哪些位置被替换，哪些位置计算损失</h2><p>Devlin 等人提出的 BERT 使用双向 Transformer 编码器。经典自回归语言模型预测下一词并使用因果约束。原版 BERT 的掩码语言模型（MLM）可同时读被选位置的左右上下文，从受扰动的输入恢复原词。原版还用下一句预测（NSP）做句对二分类。这里的掩码替换改变输入词元，前一节的因果掩码改变注意力的可见连边。</p>
 <p>原版 MLM 先抽取约 <script type="math/tex">15\%</script> 的词元作为预测位置。对每个选中的位置，按 <script type="math/tex">80\%</script>、<script type="math/tex">10\%</script>、<script type="math/tex">10\%</script> 的概率分别使用 <script type="math/tex">[\mathrm{MASK}]</script>、随机词、原词。三种情况都用被选位置的<strong>原始词元</strong>作监督。</p>
-<p>第 8 讲例 6.26 有 20 个普通词元，抽中位置 <script type="math/tex">2,9,17</script>。若三个随机数依次为 <script type="math/tex">0.31,0.83,0.95</script>，则替换结果依次为掩码、随机词、原词。若模型给这三处原词的概率分别为 <script type="math/tex">0.5,0.2,0.8</script>，三处交叉熵之和为</p>
+<p><strong>例 6.26｜MLM 抽样与损失。</strong> 第 8 讲有 20 个普通词元，抽中位置 <script type="math/tex">2,9,17</script>。若三个随机数依次为 <script type="math/tex">0.31,0.83,0.95</script>，则替换结果依次为掩码、随机词、原词。若模型给这三处原词的概率分别为 <script type="math/tex">0.5,0.2,0.8</script>，三处交叉熵之和为</p>
 <script type="math/tex; mode=display">
 -\log 0.5-\log 0.2-\log 0.8=-\log 0.08\approx2.5257.
 </script>
-<p>若题目要求在三个监督位置上取平均，损失约为 <script type="math/tex">0.8419</script>。未抽中的 17 个位置可以提供上下文。对原版 NSP，若正确类的 logit 为 <script type="math/tex">2.0</script>，另一类为 <script type="math/tex">0.5</script>，则正确类概率约 <script type="math/tex">0.8176</script>，交叉熵约 <script type="math/tex">0.2014</script>。</p>
+<p>若题目要求在三个监督位置上取平均，损失约为 <script type="math/tex">0.8419</script>。未抽中的 17 个位置可以提供上下文。</p>
+<p><strong>例 6.27｜NSP 二分类损失。</strong> 对真实类别为第一类的句对，若 logits 为 <script type="math/tex">(2.0,0.5)</script>，则正确类概率为 <script type="math/tex">e^2/(e^2+e^{0.5})\approx0.8176</script>，交叉熵为 <script type="math/tex">\log(e^2+e^{0.5})-2\approx0.2014</script>。若 logits 变为 <script type="math/tex">(-1.0,2.0)</script>，正确类概率降到 <script type="math/tex">0.0474</script>，损失增至 <script type="math/tex">3.0486</script>。</p>
 <p>输入可写成 <script type="math/tex">[\mathrm{CLS}]\,A\,[\mathrm{SEP}]\,B\,[\mathrm{SEP}]</script>。BERT 的 WordPiece 可将词拆成子词。每个位置把词元嵌入、句段嵌入和位置嵌入逐元素相加，三者各 <script type="math/tex">H</script> 维，和保持 <script type="math/tex">H</script> 维。预训练从无标注文本构造监督。微调时，句子或句对分类可读取 <script type="math/tex">[\mathrm{CLS}]</script> 表示，序列标注使用各词元表示，抽取式问答则用词元表示预测答案起止位置。</p>
+<figure class="article-figure">
+  <a href="/images/sequence-modeling/bert.png"><img src="/images/sequence-modeling/bert.png" alt="BERT 输入表示。每列是一个词元位置，该列的词元嵌入、句段嵌入与位置嵌入按列相加。" width="1527" height="475" loading="lazy" decoding="async"></a>
+  <figcaption>沿任意一列向下读，就能找到第 8 讲例 6.28 要相加的三个向量。<a target="_blank" rel="noopener" href="https://arxiv.org/pdf/1810.04805#page=5">Devlin 等（2019），图 2</a>。</figcaption>
+</figure>
+
+<p><strong>例 6.28｜三类输入嵌入求和。</strong> 令 <script type="math/tex">H=4</script>。一个位置的词元、句段、位置嵌入分别为 <script type="math/tex">(0.10,0.30,-0.20,0.40)</script>、<script type="math/tex">(0.20,0.20,0.20,0.20)</script>、<script type="math/tex">(0.00,0.10,0.30,-0.10)</script>。逐元素相加得到 <script type="math/tex">(0.30,0.60,0.30,0.50)</script>，仍为 4 维。如果拼接，结果是 12 维。同一词元即使词元嵌入相同，换句段或位置也会改变相加后的结果。</p>
 <h2 id="ViT｜切块、投影与参数量"><a href="#ViT｜切块、投影与参数量" class="headerlink" title="ViT｜切块、投影与参数量"></a>ViT｜切块、投影与参数量</h2><p>Dosovitskiy 等人提出的 ViT 将图像切成无重叠的 <script type="math/tex">P\times P</script> 块。若高 <script type="math/tex">H</script> 与宽 <script type="math/tex">W</script> 均能整除 <script type="math/tex">P</script>，块数 <script type="math/tex">N=(H/P)(W/P)</script>，每块展平维度 <script type="math/tex">P^2C</script>。用矩阵 <script type="math/tex">W_E\in\mathbb R^{(P^2C)\times D}</script> 将每块映射为一个 <script type="math/tex">D</script> 维词元。各图像块共享这一投影，参数总量为 <script type="math/tex">P^2CD+D</script>（每个输出特征带一个偏置）。</p>
+<figure class="article-figure">
+  <a href="/images/sequence-modeling/vit.png"><img src="/images/sequence-modeling/vit.png" alt="ViT 原论文架构。图像切成图像块，展平后做线性投影，再加入位置嵌入和类别词元，送入 Transformer 编码器。" width="930" height="485" loading="lazy" decoding="async"></a>
+  <figcaption>从左下角的图像开始，依次看切块、线性投影、类别词元和位置嵌入。下方两道题分别计算投影参数量和各步形状。<a target="_blank" rel="noopener" href="https://arxiv.org/html/2010.11929#S3.F1">Dosovitskiy 等（2021），图 1</a>。</figcaption>
+</figure>
+
 <table>
 <thead>
 <tr>
 <th>ViT-B&#x2F;16 的计算</th>
-<th>第 9 讲算例结果</th>
+<th>例 6.29 的结果</th>
 </tr>
 </thead>
 <tbody><tr>
@@ -300,7 +354,9 @@ PE_{p,2i+1}=\cos(p/10000^{2i/d}).
 </tr>
 </tbody></table>
 <p>展平维度与模型维度在此例刚好都是 768。若改用 <script type="math/tex">D=384</script>，块内像素数仍为 768，输入编码器的形状变为 <script type="math/tex">197\times384</script>，投影参数量变为 <script type="math/tex">768\times384+384=295296</script>。若题目求全部输入嵌入参数，还要加上可学习的类别词元与位置嵌入，合计 <script type="math/tex">D+(N+1)D</script> 个额外参数。</p>
-<p>ViT 编码器的一层全局注意力即可让任意图像块与所有图像块建立连接。对步长 1、无池化的 <script type="math/tex">3\times3</script> 卷积，堆叠 <script type="math/tex">L</script> 层的理论感受野边长为 <script type="math/tex">2L+1</script>，每层增加 2。类别词元的最终表示可接分类头。扩展到图文任务时，可以分别编码文字词元与图像块，再学习对齐两边的表示。</p>
+<p><strong>例 6.30｜位置向量相加与拼接。</strong> 沿上表逐步记录形状。图像块展平和线性投影后都是 <script type="math/tex">196\times768</script>，拼接类别词元后为 <script type="math/tex">197\times768</script>。与位置矩阵相加，形状仍为 <script type="math/tex">197\times768</script>。若把每个位置的两个 768 维向量拼接，形状会变成 <script type="math/tex">197\times1536</script>。保持每组 Q、K、V 的输出宽度为 768，则每组投影权重从 <script type="math/tex">768\times768=589{,}824</script> 个增至 <script type="math/tex">1536\times768=1{,}179{,}648</script> 个。</p>
+<p><strong>例 6.31｜卷积感受野。</strong> 对步长 1、无池化的 <script type="math/tex">3\times3</script> 卷积，理论感受野边长 <script type="math/tex">R_L=1+2L</script>。前 3 层依次为 <script type="math/tex">3,5,7</script>，第 1 层看到的 9 个像素约占 <script type="math/tex">224\times224</script> 的 <script type="math/tex">0.018\%</script>。令 <script type="math/tex">2L+1\ge224</script>，得 <script type="math/tex">L\ge112</script>，这是理论边长达到图像宽度所需的层数，某个输出位置实际覆盖的范围也受其空间位置和填充影响。ViT 第 1 层的全局注意力允许每个块读取所有图像块。固定通道宽度和卷积核大小，单层卷积随位置数呈线性增长，全局注意力的成对打分则呈平方增长。</p>
+<p>类别词元的最终表示可接分类头。扩展到图文任务时，可以分别编码文字词元与图像块，再学习对齐两边的表示。</p>
 <h2 id="参考文献"><a href="#参考文献" class="headerlink" title="参考文献"></a>参考文献</h2><ol>
 <li>《神经网络》课程讲义，第 7 讲〈注意力机制与 Transformer〉、第 8 讲〈预训练与 BERT〉、第 9 讲〈ViT 与多模态〉、第 10 讲〈算例演练与全章小结〉§4.1、§6–7。</li>
 <li>Vaswani, A., et al. (2017). <a target="_blank" rel="noopener" href="https://arxiv.org/html/1706.03762">Attention Is All You Need</a>. NeurIPS.</li>

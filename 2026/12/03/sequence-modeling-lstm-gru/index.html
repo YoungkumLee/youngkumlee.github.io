@@ -27,12 +27,15 @@
 <meta property="og:site_name" content="Keep Young!">
 <meta property="og:description" content="完整手算 LSTM 的门、细胞状态与隐藏状态，复做门值变式，再比较 LSTM 和 GRU 的直接梯度通道。">
 <meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://youngkumlee.github.io/images/sequence-modeling/lstm.png">
+<meta property="og:image" content="https://youngkumlee.github.io/images/sequence-modeling/gru.png">
 <meta property="article:published_time" content="2026-12-02T20:03:00.000Z">
-<meta property="article:modified_time" content="2026-12-10T04:24:47.911Z">
+<meta property="article:modified_time" content="2026-12-10T04:54:54.752Z">
 <meta property="article:author" content="YoungkumLee">
 <meta property="article:tag" content="神经网络">
 <meta property="article:tag" content="期末复习">
 <meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://youngkumlee.github.io/images/sequence-modeling/lstm.png">
 
 <link rel="canonical" href="https://youngkumlee.github.io/2026/12/03/sequence-modeling-lstm-gru/">
 
@@ -190,14 +193,14 @@
 
           
 
-          <span class="post-meta-item post-reading-time">约 5 分钟阅读</span>
+          <span class="post-meta-item post-reading-time">约 8 分钟阅读</span>
             <div class="post-description">完整手算 LSTM 的门、细胞状态与隐藏状态，复做门值变式，再比较 LSTM 和 GRU 的直接梯度通道。</div>
 
         </div>
       </header>
         <details class="article-toc">
           <summary>文章目录</summary>
-          <nav aria-label="文章目录"><ol class="article-toc-list"><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#LSTM-%E7%9A%84%E5%9B%9B%E4%B8%AA%E9%A2%84%E6%BF%80%E6%B4%BB%E4%B8%8E%E4%B8%A4%E6%AC%A1%E7%8A%B6%E6%80%81%E8%AE%A1%E7%AE%97"><span class="article-toc-list-text">LSTM 的四个预激活与两次状态计算</span></a></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#%E7%AC%AC-10-%E8%AE%B2-%C2%A74-2%EF%BD%9CLSTM-%E4%B8%80%E6%AD%A5%E5%89%8D%E5%90%91"><span class="article-toc-list-text">第 10 讲 §4.2｜LSTM 一步前向</span></a></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#%E9%97%A8%E5%8F%96-0-%E6%88%96-1-%E7%9A%84%E5%8F%98%E5%BC%8F"><span class="article-toc-list-text">门取 0 或 1 的变式</span></a></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#%E6%81%92%E5%AE%9A%E8%AF%AF%E5%B7%AE%E9%80%9A%E9%81%93%E7%9A%84%E5%AF%BC%E6%95%B0"><span class="article-toc-list-text">恒定误差通道的导数</span></a></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#GRU-%E4%B8%8E-LSTM-%E7%9A%84%E5%8C%BA%E5%88%AB%E4%B9%9F%E8%83%BD%E5%87%BA%E6%89%8B%E7%AE%97"><span class="article-toc-list-text">GRU 与 LSTM 的区别也能出手算</span></a></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#%E5%8F%82%E8%80%83%E6%96%87%E7%8C%AE"><span class="article-toc-list-text">参考文献</span></a></li></ol></nav>
+          <nav aria-label="文章目录"><ol class="article-toc-list"><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#LSTM-%E7%9A%84%E5%9B%9B%E4%B8%AA%E9%A2%84%E6%BF%80%E6%B4%BB%E4%B8%8E%E4%B8%A4%E6%AC%A1%E7%8A%B6%E6%80%81%E8%AE%A1%E7%AE%97"><span class="article-toc-list-text">LSTM 的四个预激活与两次状态计算</span></a></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#%E4%BE%8B-6-10%EF%BD%9C%E6%97%A7%E8%AE%B0%E5%BF%86%E4%B8%BA%E8%B4%9F%E6%97%B6%E7%9A%84%E4%B8%80%E6%AD%A5%E5%89%8D%E5%90%91"><span class="article-toc-list-text">例 6.10｜旧记忆为负时的一步前向</span></a></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#%E7%AC%AC-10-%E8%AE%B2-%C2%A74-2-%E4%B8%8E%E4%BE%8B-6-33%EF%BD%9C%E8%AE%B0%E5%BF%86%E9%87%8F%E4%B8%8E%E8%BE%93%E5%87%BA%E9%87%8F"><span class="article-toc-list-text">第 10 讲 §4.2 与例 6.33｜记忆量与输出量</span></a></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#%E9%97%A8%E5%8F%96-0-%E6%88%96-1-%E7%9A%84%E5%8F%98%E5%BC%8F"><span class="article-toc-list-text">门取 0 或 1 的变式</span></a></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#%E6%81%92%E5%AE%9A%E8%AF%AF%E5%B7%AE%E9%80%9A%E9%81%93%E7%9A%84%E5%AF%BC%E6%95%B0"><span class="article-toc-list-text">恒定误差通道的导数</span></a></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#GRU-%E4%B8%8E-LSTM-%E7%9A%84%E5%8C%BA%E5%88%AB%E4%B9%9F%E8%83%BD%E5%87%BA%E6%89%8B%E7%AE%97"><span class="article-toc-list-text">GRU 与 LSTM 的区别也能出手算</span></a></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#%E5%8F%82%E8%80%83%E6%96%87%E7%8C%AE"><span class="article-toc-list-text">参考文献</span></a></li></ol></nav>
         </details>
 
     
@@ -220,7 +223,48 @@ h_t&=o_t\odot\tanh(c_t).
 \end{aligned}
 </script>
 <p><script type="math/tex">f_t</script> 控制旧记忆保留，<script type="math/tex">i_t</script> 控制候选写入，<script type="math/tex">o_t</script> 控制向隐藏状态暴露多少记忆。符号 <script type="math/tex">\odot</script> 表示对应分量相乘。隐藏维度为 <script type="math/tex">n</script>、输入维度为 <script type="math/tex">d</script> 时，四组权重都是 <script type="math/tex">n\times(n+d)</script>。早期 LSTM 提出恒定误差通道，后来 Gers 等人引入遗忘门。这里使用课程中的带遗忘门、无窥孔连接版本。</p>
-<h2 id="第-10-讲-§4-2｜LSTM-一步前向"><a href="#第-10-讲-§4-2｜LSTM-一步前向" class="headerlink" title="第 10 讲 §4.2｜LSTM 一步前向"></a>第 10 讲 §4.2｜LSTM 一步前向</h2><p>题目给定 <script type="math/tex">h_{t-1}=(0,0)</script>、<script type="math/tex">c_{t-1}=(1,1)</script>、<script type="math/tex">x_t=(1,0)</script>，全部偏置为零。四个权重矩阵仅第三列可能非零，并且题面指定这列乘 <script type="math/tex">x_t</script> 的第一维。因此本题的拼接列向量是 <script type="math/tex">u_t=(0,0,1,0)^\top</script>。课程中也会用 <script type="math/tex">[x_t;h_{t-1}]</script> 写通式，换顺序时矩阵列需要同步重排。</p>
+<figure class="article-figure">
+  <a href="/images/sequence-modeling/lstm.png"><img src="/images/sequence-modeling/lstm.png" alt="LSTM 单元。上一时刻细胞状态经过遗忘门，和输入门控制的写入项相加，再经输出支路得到隐藏状态。" width="819" height="781" style="max-width:min(100%,470px)" loading="lazy" decoding="async"></a>
+  <figcaption>图中上方横线是细胞状态通道。中间标成 I 和 J 的两个方框提供写入项的两个相乘因子，对应讲义里的输入门与候选记忆。输出支路的激活按上式计算。<a target="_blank" rel="noopener" href="https://proceedings.mlr.press/v37/jozefowicz15.pdf#page=2">Jozefowicz 等（2015），图 1</a>。</figcaption>
+</figure>
+
+<h2 id="例-6-10｜旧记忆为负时的一步前向"><a href="#例-6-10｜旧记忆为负时的一步前向" class="headerlink" title="例 6.10｜旧记忆为负时的一步前向"></a>例 6.10｜旧记忆为负时的一步前向</h2><p>第 4 讲取 <script type="math/tex">h_{t-1}=(0.5,-0.5)^\top</script>、<script type="math/tex">x_t=(1,0)^\top</script>、<script type="math/tex">c_{t-1}=(1,-1)^\top</script>。令 <script type="math/tex">u_t=[h_{t-1};x_t]=(0.5,-0.5,1,0)^\top</script>。下表把题给稀疏矩阵的各行写成仿射计算，只有输入门的第二维带非零偏置。</p>
+<table>
+<thead>
+<tr>
+<th>门或候选</th>
+<th>用 <script type="math/tex">u_t</script> 计算预激活</th>
+<th>预激活</th>
+<th>激活结果</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><script type="math/tex">f_t</script></td>
+<td><script type="math/tex">(2u_{t,3},2u_{t,2})</script></td>
+<td><script type="math/tex">(2,-1)</script></td>
+<td><script type="math/tex">(0.881,0.269)</script></td>
+</tr>
+<tr>
+<td><script type="math/tex">i_t</script></td>
+<td><script type="math/tex">(2u_{t,1},2)</script></td>
+<td><script type="math/tex">(1,2)</script></td>
+<td><script type="math/tex">(0.731,0.881)</script></td>
+</tr>
+<tr>
+<td><script type="math/tex">\tilde c_t</script></td>
+<td><script type="math/tex">(0,2u_{t,1})</script></td>
+<td><script type="math/tex">(0,1)</script></td>
+<td><script type="math/tex">(0,0.762)</script></td>
+</tr>
+<tr>
+<td><script type="math/tex">o_t</script></td>
+<td><script type="math/tex">(2u_{t,2},0)</script></td>
+<td><script type="math/tex">(-1,0)</script></td>
+<td><script type="math/tex">(0.269,0.500)</script></td>
+</tr>
+</tbody></table>
+<p>旧记忆的保留项约为 <script type="math/tex">(0.881,-0.269)</script>，新记忆的写入项约为 <script type="math/tex">(0,0.671)</script>。两项相加得到 <script type="math/tex">c_t\approx(0.881,0.402)</script>，再用 <script type="math/tex">o_t</script> 逐维乘 <script type="math/tex">\tanh(c_t)</script>，得到 <script type="math/tex">h_t\approx(0.190,0.191)</script>。第一维候选为零，因此没有写入新值。第二维保留下来的负值被更大的正写入抵消，细胞状态由负转正。</p>
+<h2 id="第-10-讲-§4-2-与例-6-33｜记忆量与输出量"><a href="#第-10-讲-§4-2-与例-6-33｜记忆量与输出量" class="headerlink" title="第 10 讲 §4.2 与例 6.33｜记忆量与输出量"></a>第 10 讲 §4.2 与例 6.33｜记忆量与输出量</h2><p>题目给定 <script type="math/tex">h_{t-1}=(0,0)</script>、<script type="math/tex">c_{t-1}=(1,1)</script>、<script type="math/tex">x_t=(1,0)</script>，全部偏置为零。四个权重矩阵仅第三列可能非零，并且题面指定这列乘 <script type="math/tex">x_t</script> 的第一维。因此本题的拼接列向量是 <script type="math/tex">u_t=(0,0,1,0)^\top</script>。课程中也会用 <script type="math/tex">[x_t;h_{t-1}]</script> 写通式，换顺序时矩阵列需要同步重排。</p>
 <table>
 <thead>
 <tr>
@@ -300,8 +344,34 @@ h_t&\approx \big(0.5\tanh(1.0689),\ 0.7311\tanh(0.8378)\big)
 <script type="math/tex; mode=display">
 \operatorname{diag}\!\left(f_{t+m}\odot f_{t+m-1}\odot\cdots\odot f_{t+1}\right).
 </script>
-<p>例如两维的遗忘门恒为 <script type="math/tex">(1,0.9)</script>，5 步后直接通道的缩放是 <script type="math/tex">\operatorname{diag}(1,0.59049)</script>。若每维遗忘门恒为 <script type="math/tex">0.5</script>，长程梯度仍会衰减。完整计算图还包含 <script type="math/tex">c_{t-1}</script> 经 <script type="math/tex">h_{t-1}</script> 影响后续门的路径。若损失从 <script type="math/tex">h_t</script> 进入细胞状态，首先要经过输出门与 <script type="math/tex">\tanh'(c_t)</script>。作答时写明上式描述的是细胞状态直连路径。</p>
+<p><strong>例 6.11｜比较 99 步梯度缩放。</strong> 将 RNN 的有效单步因子固定为 <script type="math/tex">0.5</script> 或 <script type="math/tex">2</script>，得到 <script type="math/tex">0.5^{99}\approx1.58\times10^{-30}</script> 与 <script type="math/tex">2^{99}\approx6.34\times10^{29}</script>。如果题目只给 <script type="math/tex">\|W\|_2</script>，还需计入激活导数和传播方向，这些幂次可用作范数上界。LSTM 的细胞直连路径按各维自己的遗忘门连乘。</p>
+<table>
+<thead>
+<tr>
+<th>恒定遗忘门 <script type="math/tex">f</script></th>
+<th>对应维度的 99 步梯度缩放</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><script type="math/tex">1</script></td>
+<td><script type="math/tex">1</script></td>
+</tr>
+<tr>
+<td><script type="math/tex">0.98</script></td>
+<td><script type="math/tex">0.98^{99}\approx0.1353</script></td>
+</tr>
+<tr>
+<td><script type="math/tex">0.5</script></td>
+<td><script type="math/tex">0.5^{99}\approx1.58\times10^{-30}</script></td>
+</tr>
+</tbody></table>
+<p><strong>例 6.12｜同一个单元的两维可以衰减得不同。</strong> 两维遗忘门恒为 <script type="math/tex">(1,0.9)</script>，5 步后直连通道的雅可比为 <script type="math/tex">\operatorname{diag}(1,0.59049)</script>。固定每一步的门和候选后，额外写入只提供加法项，不改变这条路径的乘子。完整计算图还包含细胞状态经隐藏状态影响后续门的路径。若损失从 <script type="math/tex">h_t</script> 进入细胞状态，首先要经过输出门与 <script type="math/tex">\tanh'(c_t)</script>。</p>
 <h2 id="GRU-与-LSTM-的区别也能出手算"><a href="#GRU-与-LSTM-的区别也能出手算" class="headerlink" title="GRU 与 LSTM 的区别也能出手算"></a>GRU 与 LSTM 的区别也能出手算</h2><p>沿用第 5 讲的约定，更新门 <script type="math/tex">z_t</script> 给<strong>旧状态</strong>加权。GRU 只有一个状态 <script type="math/tex">h_t</script>。先算重置门和更新门，再用重置后的历史算候选，最后用更新门混合。</p>
+<figure class="article-figure">
+  <a href="/images/sequence-modeling/gru.png"><img src="/images/sequence-modeling/gru.png" alt="GRU 原论文示意图。重置门 r 位于旧状态到候选状态的路径，更新门 z 控制旧状态与候选的混合。" width="1462" height="735" style="max-width:min(100%,500px)" loading="lazy" decoding="async"></a>
+  <figcaption>顺着重置门 r 的分支先算候选，顺着更新门 z 的分支再合成隐藏状态。例 6.13 按这个次序逐步计算。<a target="_blank" rel="noopener" href="https://aclanthology.org/D14-1179.pdf#page=3">Cho 等（2014），图 2</a>。</figcaption>
+</figure>
+
 <script type="math/tex; mode=display">
 \begin{aligned}
 r_t&=\sigma(W_r[h_{t-1};x_t]+b_r),\\
@@ -310,8 +380,8 @@ z_t&=\sigma(W_z[h_{t-1};x_t]+b_z),\\
 h_t&=z_t\odot h_{t-1}+(1-z_t)\odot\tilde h_t.
 \end{aligned}
 </script>
-<p>第 5 讲例 6.13 中，仿射结果激活后得到 <script type="math/tex">r_t=z_t=(0.5,0.5)</script>，旧状态为 <script type="math/tex">(1,0)</script>，输入为 <script type="math/tex">(0,1)</script>。候选层读到的历史变成 <script type="math/tex">(0.5,0)</script>，题给权重选取拼接结果的第一、第四分量，故候选为 <script type="math/tex">(\tanh(0.5),\tanh(1))</script>。两项各半加权，得 <script type="math/tex">h_t\approx(0.7311,0.3808)</script>。</p>
-<p>若 <script type="math/tex">r_t=0</script>，候选只读当前输入，最终状态仍可通过 <script type="math/tex">z_t\odot h_{t-1}</script> 保留旧值。若 <script type="math/tex">z_t=1</script>，直接复制旧值。若题目采用 <script type="math/tex">z_t</script> 加权候选的约定，应按给定公式解释两个极限。</p>
+<p><strong>例 6.13｜GRU 一步前向。</strong> 旧状态为 <script type="math/tex">(1,0)</script>，输入为 <script type="math/tex">(0,1)</script>，拼接 <script type="math/tex">u_t=(1,0,0,1)^\top</script>。题中重置门预激活为 <script type="math/tex">(u_{t,1}-1,u_{t,4}-1)=(0,0)</script>，更新门预激活为 <script type="math/tex">(u_{t,3},u_{t,1}-1)=(0,0)</script>，所以 <script type="math/tex">r_t=z_t=(0.5,0.5)</script>。候选层读到的历史变成 <script type="math/tex">(0.5,0)</script>，题给权重选取重置后拼接结果的第一、第四分量，故候选为 <script type="math/tex">(\tanh(0.5),\tanh(1))</script>。两项各半加权，得 <script type="math/tex">h_t\approx(0.7311,0.3808)</script>。</p>
+<p><strong>例 6.15｜门值极限。</strong> 在本文用的旧状态加权约定下，<script type="math/tex">z_t\to1</script> 时输出趋于 <script type="math/tex">h_{t-1}</script>，<script type="math/tex">z_t\to0</script> 时输出趋于 <script type="math/tex">\tilde h_t</script>。若 <script type="math/tex">r_t\to0</script>，候选只读当前输入。此时 <script type="math/tex">z_t</script> 取中间值会让输出继续保留部分旧状态，只有 <script type="math/tex">z_t</script> 同时趋于零，输出才只由当前输入决定。</p>
 <table>
 <thead>
 <tr>
@@ -346,10 +416,13 @@ h_t&=z_t\odot h_{t-1}+(1-z_t)\odot\tilde h_t.
 <td><script type="math/tex">3n(n+d+1)</script></td>
 </tr>
 </tbody></table>
+<p><strong>例 6.14｜参数量。</strong> 取输入维度 <script type="math/tex">d=50</script>、隐藏维度 <script type="math/tex">n=100</script>，每套仿射变换有 <script type="math/tex">100(100+50+1)=15{,}100</script> 个参数。LSTM 有四套，共 <script type="math/tex">60{,}400</script>，GRU 有三套，共 <script type="math/tex">45{,}300</script>。在讲义的合并偏置计数下，GRU 比同宽 LSTM 少 <script type="math/tex">25\%</script>。</p>
 <h2 id="参考文献"><a href="#参考文献" class="headerlink" title="参考文献"></a>参考文献</h2><ol>
 <li>《神经网络》课程讲义，第 4 讲〈长短期记忆网络〉、第 5 讲〈门控循环单元〉、第 10 讲〈算例演练与全章小结〉§4.2 与 §6。</li>
 <li>Hochreiter, S., &amp; Schmidhuber, J. (1997). <a target="_blank" rel="noopener" href="https://pubmed.ncbi.nlm.nih.gov/9377276/">Long Short-Term Memory</a>. Neural Computation.</li>
 <li>Gers, F. A., Schmidhuber, J., &amp; Cummins, F. (2000). <a target="_blank" rel="noopener" href="https://pubmed.ncbi.nlm.nih.gov/11032042/">Learning to Forget: Continual Prediction with LSTM</a>. Neural Computation.</li>
+<li>Jozefowicz, R., Zaremba, W., &amp; Sutskever, I. (2015). <a target="_blank" rel="noopener" href="https://proceedings.mlr.press/v37/jozefowicz15.html">An Empirical Exploration of Recurrent Network Architectures</a>. ICML.</li>
+<li>Cho, K., et al. (2014). <a target="_blank" rel="noopener" href="https://aclanthology.org/D14-1179/">Learning Phrase Representations using RNN Encoder–Decoder for Statistical Machine Translation</a>. EMNLP.</li>
 </ol>
 
     </div>

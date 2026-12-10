@@ -27,12 +27,15 @@
 <meta property="og:site_name" content="Keep Young!">
 <meta property="og:description" content="从 RNN 的前向计算推到 BPTT，手算两步共享参数梯度，再用第 10 讲算例判断梯度消失、爆炸与裁剪。">
 <meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://youngkumlee.github.io/images/sequence-modeling/elman.png">
+<meta property="og:image" content="https://youngkumlee.github.io/images/sequence-modeling/rnn.png">
 <meta property="article:published_time" content="2026-12-02T20:04:00.000Z">
-<meta property="article:modified_time" content="2026-12-10T04:24:46.747Z">
+<meta property="article:modified_time" content="2026-12-10T04:54:50.544Z">
 <meta property="article:author" content="YoungkumLee">
 <meta property="article:tag" content="神经网络">
 <meta property="article:tag" content="期末复习">
 <meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://youngkumlee.github.io/images/sequence-modeling/elman.png">
 
 <link rel="canonical" href="https://youngkumlee.github.io/2026/12/03/sequence-modeling-rnn-bptt/">
 
@@ -190,14 +193,14 @@
 
           
 
-          <span class="post-meta-item post-reading-time">约 2 分钟阅读</span>
+          <span class="post-meta-item post-reading-time">约 1 分钟阅读</span>
             <div class="post-description">从 RNN 的前向计算推到 BPTT，手算两步共享参数梯度，再用第 10 讲算例判断梯度消失、爆炸与裁剪。</div>
 
         </div>
       </header>
         <details class="article-toc">
           <summary>文章目录</summary>
-          <nav aria-label="文章目录"><ol class="article-toc-list"><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#%E4%BB%8E%E5%BA%8F%E5%88%97%E6%A6%82%E7%8E%87%E5%88%B0-RNN-%E5%89%8D%E5%90%91"><span class="article-toc-list-text">从序列概率到 RNN 前向</span></a></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#BPTT-%E7%9A%84%E9%80%92%E6%8E%A8%E4%B8%8E%E5%85%B1%E4%BA%AB%E5%8F%82%E6%95%B0%E6%A2%AF%E5%BA%A6"><span class="article-toc-list-text">BPTT 的递推与共享参数梯度</span></a></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#%E6%89%8B%E7%AE%97%E4%B8%80%E9%A2%98%E5%B8%A6%E6%95%B0%E5%80%BC%E7%9A%84-BPTT"><span class="article-toc-list-text">手算一题带数值的 BPTT</span></a></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#%E7%AC%AC-10-%E8%AE%B2-%C2%A74-3%EF%BD%9C%E6%9C%AB%E6%AD%A5%E6%8D%9F%E5%A4%B1%E5%A6%82%E4%BD%95%E5%9B%9E%E5%88%B0%E6%97%A9%E6%9C%9F%E7%8A%B6%E6%80%81"><span class="article-toc-list-text">第 10 讲 §4.3｜末步损失如何回到早期状态</span></a></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#%E6%A2%AF%E5%BA%A6%E8%A3%81%E5%89%AA%E4%B8%8E%E8%80%83%E5%9C%BA%E6%A3%80%E6%9F%A5"><span class="article-toc-list-text">梯度裁剪与考场检查</span></a></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#%E5%8F%82%E8%80%83%E6%96%87%E7%8C%AE"><span class="article-toc-list-text">参考文献</span></a></li></ol></nav>
+          <nav aria-label="文章目录"><ol class="article-toc-list"><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#%E4%BB%8E%E5%BA%8F%E5%88%97%E6%A6%82%E7%8E%87%E5%88%B0-RNN-%E5%89%8D%E5%90%91"><span class="article-toc-list-text">从序列概率到 RNN 前向</span></a><ol class="article-toc-list-child"><li class="article-toc-list-item article-toc-list-level-3"><a class="article-toc-list-link" href="#%E5%8F%82%E6%95%B0%E9%87%8F%E3%80%81%E4%B8%A4%E6%AD%A5%E5%89%8D%E5%90%91%E5%92%8C%E9%87%87%E6%A0%B7%E6%B8%A9%E5%BA%A6"><span class="article-toc-list-text">参数量、两步前向和采样温度</span></a></li></ol></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#BPTT-%E7%9A%84%E9%80%92%E6%8E%A8%E4%B8%8E%E5%85%B1%E4%BA%AB%E5%8F%82%E6%95%B0%E6%A2%AF%E5%BA%A6"><span class="article-toc-list-text">BPTT 的递推与共享参数梯度</span></a></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#%E6%89%8B%E7%AE%97%E5%AE%8C%E6%95%B4-BPTT-%E4%B8%8E%E6%88%AA%E6%96%AD-BPTT"><span class="article-toc-list-text">手算完整 BPTT 与截断 BPTT</span></a></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#%E7%AC%AC-10-%E8%AE%B2-%C2%A74-3%EF%BD%9C%E6%9C%AB%E6%AD%A5%E6%8D%9F%E5%A4%B1%E5%A6%82%E4%BD%95%E5%9B%9E%E5%88%B0%E6%97%A9%E6%9C%9F%E7%8A%B6%E6%80%81"><span class="article-toc-list-text">第 10 讲 §4.3｜末步损失如何回到早期状态</span></a></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#%E6%A2%AF%E5%BA%A6%E8%A3%81%E5%89%AA%E4%B8%8E%E8%80%83%E5%9C%BA%E6%A3%80%E6%9F%A5"><span class="article-toc-list-text">梯度裁剪与考场检查</span></a></li><li class="article-toc-list-item article-toc-list-level-2"><a class="article-toc-list-link" href="#%E5%8F%82%E8%80%83%E6%96%87%E7%8C%AE"><span class="article-toc-list-text">参考文献</span></a></li></ol></nav>
         </details>
 
     
@@ -213,13 +216,51 @@
 p(x_{1:T})=\prod_{t=1}^{T}p(x_t\mid x_{<t}).
 </script>
 <p>采用讲义中的 Elman RNN，向量一律视为列向量。当前输入先与上一时刻隐藏状态相加，再依次经过激活、读出和 softmax。</p>
+<figure class="article-figure">
+  <a href="/images/sequence-modeling/elman.png"><img src="/images/sequence-modeling/elman.png" alt="Elman RNN 原图。输入和上下文都连到隐藏层，上一时刻的隐藏状态经实线复制到上下文单元。" width="535" height="770" style="max-width:min(100%,350px)" loading="lazy" decoding="async"></a>
+  <figcaption>沿实线从隐藏单元走到上下文单元，再沿虚线回到隐藏层，就得到跨时间的反馈。图中的上下文单元保存公式里的上一时刻隐藏状态。<a target="_blank" rel="noopener" href="https://gwern.net/doc/ai/nn/rnn/1990-elman.pdf#page=6">Elman（1990），图 2</a>。</figcaption>
+</figure>
+
 <script type="math/tex; mode=display">
 a_t=b+Wh_{t-1}+Ux_t,\qquad h_t=\tanh(a_t),\qquad
 o_t=c+Vh_t,\qquad \hat y_t=\operatorname{softmax}(o_t).
 </script>
 <p><script type="math/tex">W</script> 负责状态到状态，<script type="math/tex">U</script> 负责输入到状态，<script type="math/tex">V</script> 负责状态到输出。若输入、隐藏、输出维度分别为 <script type="math/tex">d,n,m</script>，矩阵形状就是 <script type="math/tex">n\times n</script>、<script type="math/tex">n\times d</script>、<script type="math/tex">m\times n</script>。长序列会增加展开步数，所有步仍共享这套参数。时间序列打标签可以每步读出，情感分类可以只读末步状态。输出挂在哪些步，决定反向传播从哪些地方注入损失。</p>
 <p>字符级语言模型训练时可用教师强制，输入数据中的真实上一个字符。生成时则将模型选出的字符送回下一步。若平均交叉熵使用自然对数，困惑度为 <script type="math/tex">\mathrm{PPL}=\exp(\overline L)</script>。例如平均每个目标字符的负对数概率为 <script type="math/tex">\log 4</script>，则困惑度为 4。</p>
-<h2 id="BPTT-的递推与共享参数梯度"><a href="#BPTT-的递推与共享参数梯度" class="headerlink" title="BPTT 的递推与共享参数梯度"></a>BPTT 的递推与共享参数梯度</h2><p>设总损失 <script type="math/tex">L=\sum_t L_t</script>。定义 <script type="math/tex">g_t=\nabla_{h_t}L</script>、<script type="math/tex">\delta_t=\nabla_{a_t}L</script>、<script type="math/tex">e_t=\nabla_{o_t}L_t</script>。softmax 接交叉熵时，<script type="math/tex">e_t=\hat y_t-y_t</script>，其中 <script type="math/tex">y_t</script> 为独热目标。以后一步表示当前步的未来贡献，可得</p>
+<h3 id="参数量、两步前向和采样温度"><a href="#参数量、两步前向和采样温度" class="headerlink" title="参数量、两步前向和采样温度"></a>参数量、两步前向和采样温度</h3><p><strong>例 6.1｜参数计数。</strong> 词表大小为 <script type="math/tex">15{,}000</script>、隐层宽度为 512、序列长为 50。RNN 在所有时间步共享 <script type="math/tex">U,W,b</script>，隐藏层参数数目为 <script type="math/tex">15{,}000\times512+512^2+512=7{,}942{,}656</script>。若前馈网络一次拼接 50 个独热词元，仅输入到隐藏的权重就有 <script type="math/tex">(50\times15{,}000)\times512=384{,}000{,}000</script> 个。两边均未计入输出层。</p>
+<p><strong>例 6.2｜标量状态更新。</strong> 取 <script type="math/tex">h_0=0</script>、<script type="math/tex">W=0.5</script>、<script type="math/tex">U=1</script>、<script type="math/tex">b=0</script>。输入 <script type="math/tex">x_1=1</script> 后，<script type="math/tex">a_1=1</script>，<script type="math/tex">h_1=\tanh(1)\approx0.7616</script>。再给 <script type="math/tex">x_2=0.5</script>，此时 <script type="math/tex">a_2=0.5h_1+0.5\approx0.8808</script>，<script type="math/tex">h_2\approx0.7068</script>。第二步预激活同时接收当前输入和前一步状态。</p>
+<p><strong>例 6.3｜softmax 温度。</strong> 给定 logits <script type="math/tex">(1,0,-1)</script>，先除以温度 <script type="math/tex">\tau</script>，再做 softmax。</p>
+<table>
+<thead>
+<tr>
+<th>温度 <script type="math/tex">\tau</script></th>
+<th>缩放后 logits</th>
+<th>采样概率</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><script type="math/tex">0.5</script></td>
+<td><script type="math/tex">(2,0,-2)</script></td>
+<td><script type="math/tex">(0.867,0.117,0.016)</script></td>
+</tr>
+<tr>
+<td><script type="math/tex">1</script></td>
+<td><script type="math/tex">(1,0,-1)</script></td>
+<td><script type="math/tex">(0.665,0.245,0.090)</script></td>
+</tr>
+<tr>
+<td><script type="math/tex">2</script></td>
+<td><script type="math/tex">(0.5,0,-0.5)</script></td>
+<td><script type="math/tex">(0.507,0.307,0.186)</script></td>
+</tr>
+</tbody></table>
+<p>温度升高时，后两个词元更容易被采到，概率排序保持一致。</p>
+<h2 id="BPTT-的递推与共享参数梯度"><a href="#BPTT-的递推与共享参数梯度" class="headerlink" title="BPTT 的递推与共享参数梯度"></a>BPTT 的递推与共享参数梯度</h2><figure class="article-figure">
+  <a href="/images/sequence-modeling/rnn.png"><img src="/images/sequence-modeling/rnn.png" alt="RNN 沿时间展开图。黑色横箭头从早期状态指向后期状态，红色横箭头反向传梯度，绿色竖箭头是各步本地误差的梯度。" width="1006" height="316" loading="lazy" decoding="async"></a>
+  <figcaption>图中的 xₜ、uₜ、ℰₜ 分别对应本文的隐藏状态 hₜ、输入 xₜ 和本地损失 Lₜ。后面的两步算例同时用到了本地误差的竖直边和跨步反传的横边。<a target="_blank" rel="noopener" href="https://proceedings.mlr.press/v28/pascanu13.pdf#page=2">Pascanu 等（2013），图 2</a>。</figcaption>
+</figure>
+
+<p>设总损失 <script type="math/tex">L=\sum_t L_t</script>。定义 <script type="math/tex">g_t=\nabla_{h_t}L</script>、<script type="math/tex">\delta_t=\nabla_{a_t}L</script>、<script type="math/tex">e_t=\nabla_{o_t}L_t</script>。softmax 接交叉熵时，<script type="math/tex">e_t=\hat y_t-y_t</script>，其中 <script type="math/tex">y_t</script> 为独热目标。以后一步表示当前步的未来贡献，可得</p>
 <script type="math/tex; mode=display">
 \begin{aligned}
 g_T&=V^\top e_T,\\
@@ -229,6 +270,7 @@ g_t&=\underbrace{V^\top e_t}_{\text{本步输出}}
 \end{aligned}
 </script>
 <p>这里 <script type="math/tex">h_t^{\odot 2}</script> 表示逐元素平方。将 <script type="math/tex">\delta_{t+1}</script> 展开，就得到第 2 讲式 (6.10)。前向雅可比 <script type="math/tex">\partial h_{t+1}/\partial h_t</script> 是 <script type="math/tex">\operatorname{diag}(1-h_{t+1}^{\odot 2})W</script>，列向量梯度回传时乘它的转置，所以 <script type="math/tex">W^\top</script> 在左边。若某一步没有本地损失，就令该步的 <script type="math/tex">e_t=0</script>。</p>
+<p><strong>第 2 讲 §2.2｜输出层梯度。</strong> 二分类预测 <script type="math/tex">\hat y_t=(0.88,0.12)</script>，真实目标 <script type="math/tex">y_t=(1,0)</script>，于是 <script type="math/tex">e_t=(-0.12,0.12)</script>。两个分量之和为零，对应 softmax 对 logits 整体平移的不变性。</p>
 <p>参数在每个时间步出现一次，梯度按出现位置相加。</p>
 <script type="math/tex; mode=display">
 \begin{aligned}
@@ -240,7 +282,7 @@ g_t&=\underbrace{V^\top e_t}_{\text{本步输出}}
 \end{aligned}
 </script>
 <p>例如 <script type="math/tex">U</script> 的局部梯度用当前输入 <script type="math/tex">x_t</script> 做外积，但 <script type="math/tex">\delta_t</script> 可以带有从未来传回的信号，因此 <script type="math/tex">U</script> 与 <script type="math/tex">b</script> 同样会受到长程梯度衰减的影响。完整 BPTT 在固定隐藏维度下有 <script type="math/tex">T</script> 步串行递推，通常保存 <script type="math/tex">T</script> 步的前向中间量。截断 BPTT 可把隐藏状态的数值传入下一段，同时在边界断开梯度，代价是丢掉跨边界的回传贡献。</p>
-<h2 id="手算一题带数值的-BPTT"><a href="#手算一题带数值的-BPTT" class="headerlink" title="手算一题带数值的 BPTT"></a>手算一题带数值的 BPTT</h2><p>沿用第 2 讲例 6.5。设 <script type="math/tex">h_t=\tanh(wh_{t-1}+x_t)</script>，<script type="math/tex">w=0.5</script>，<script type="math/tex">h_0=1</script>，输入 <script type="math/tex">(x_1,x_2)=(0,1)</script>，目标 <script type="math/tex">(y_1,y_2)=(1,0)</script>。损失直接挂在隐状态上，<script type="math/tex">L_t=\tfrac12(h_t-y_t)^2</script>。</p>
+<h2 id="手算完整-BPTT-与截断-BPTT"><a href="#手算完整-BPTT-与截断-BPTT" class="headerlink" title="手算完整 BPTT 与截断 BPTT"></a>手算完整 BPTT 与截断 BPTT</h2><p>沿用第 2 讲例 6.5。设 <script type="math/tex">h_t=\tanh(wh_{t-1}+x_t)</script>，<script type="math/tex">w=0.5</script>，<script type="math/tex">h_0=1</script>，输入 <script type="math/tex">(x_1,x_2)=(0,1)</script>，目标 <script type="math/tex">(y_1,y_2)=(1,0)</script>。损失直接挂在隐状态上，<script type="math/tex">L_t=\tfrac12(h_t-y_t)^2</script>。</p>
 <table>
 <thead>
 <tr>
@@ -278,6 +320,7 @@ g_1&=(h_1-y_1)+w\delta_2\approx-0.4159,&
 \approx-0.327050+0.112781=-0.214269.
 </script>
 <p>第二步的误差已经通过 <script type="math/tex">w\delta_2</script> 进入 <script type="math/tex">g_1</script>。如果改成只有 <script type="math/tex">L_2</script>，则 <script type="math/tex">g_1=w\delta_2</script>，第一步对共享参数仍有贡献，总梯度约为 <script type="math/tex">0.2087</script>。这正是末步损失题的常见变式。</p>
+<p><strong>例 6.6｜截断深度 <script type="math/tex">k=1</script>。</strong> 保留两步的前向状态与两项本地损失，在 <script type="math/tex">h_1</script> 进入第二步时断开梯度。此时 <script type="math/tex">L_2</script> 经过 <script type="math/tex">h_1</script> 回传到第一步的贡献约 <script type="math/tex">0.0960</script> 被去掉，<script type="math/tex">L_2</script> 对第二步权重的直接贡献约 <script type="math/tex">0.1128</script> 仍保留。第一步自己的损失贡献约 <script type="math/tex">-0.4230</script>，总梯度变为 <script type="math/tex">-0.3102</script>，相对完整梯度的绝对差约为 <script type="math/tex">45\%</script>。</p>
 <h2 id="第-10-讲-§4-3｜末步损失如何回到早期状态"><a href="#第-10-讲-§4-3｜末步损失如何回到早期状态" class="headerlink" title="第 10 讲 §4.3｜末步损失如何回到早期状态"></a>第 10 讲 §4.3｜末步损失如何回到早期状态</h2><p>标量循环取 <script type="math/tex">h_\tau=\tanh(a_\tau)</script>，<script type="math/tex">a_\tau=wh_{\tau-1}+ux_\tau+b</script>，损失只有 <script type="math/tex">L_T</script>。从 <script type="math/tex">h_T</script> 回到 <script type="math/tex">h_k</script> 要穿过 <script type="math/tex">T-k</script> 条时间边，每条边的局部导数为 <script type="math/tex">w(1-h_\tau^2)</script>。</p>
 <script type="math/tex; mode=display">
 \frac{\partial L_T}{\partial h_k}
@@ -311,12 +354,45 @@ g_1&=(h_1-y_1)+w\delta_2\approx-0.4159,&
 </tr>
 </tbody></table>
 <p><script type="math/tex">\sup|\tanh'|=1</script>，<script type="math/tex">\sup|\sigma'|=1/4</script>。对标量 tanh RNN，<script type="math/tex">|w|<1</script> 足以推出消失。<script type="math/tex">|w|>1</script> 只是持续指数放大的必要条件。这里用的是谱范数上界。若题目特指线性系统 <script type="math/tex">h_t=Wh_{t-1}</script>，才可以直接沿特征方向分析 <script type="math/tex">W^k</script> 的行为。</p>
-<p>讲义中 <script type="math/tex">0.5^{50}\approx8.88\times10^{-16}</script> 用来表示信号非常小。这个值仍可由双精度表示。有效训练信号很弱、与大数相加时被舍入、浮点下溢到零，是不同现象。</p>
-<h2 id="梯度裁剪与考场检查"><a href="#梯度裁剪与考场检查" class="headerlink" title="梯度裁剪与考场检查"></a>梯度裁剪与考场检查</h2><p>按全局二范数裁剪先把各参数梯度视为同一个向量 <script type="math/tex">g</script>。当 <script type="math/tex">\lVert g\rVert_2>\theta</script> 时，使用 <script type="math/tex">\theta g/\lVert g\rVert_2</script>。例如 <script type="math/tex">g=(3,4)</script>、<script type="math/tex">\theta=2</script>，裁剪后得到 <script type="math/tex">(1.2,1.6)</script>，方向保持且范数等于 2。逐分量裁剪到 <script type="math/tex">[-2,2]</script> 会得到 <script type="math/tex">(2,2)</script>。裁剪作用在求出的梯度上，长程依赖仍由网络结构和状态轨迹决定。梯度连乘与按范数裁剪的分析参见 Pascanu 等人的工作。</p>
+<p><strong>例 6.7｜用矩阵验算谱范数上界。</strong> 取 <script type="math/tex">W=\begin{bmatrix}0.6&0.3\\0.3&0.6\end{bmatrix}</script>、<script type="math/tex">D_t=\operatorname{diag}(0.9,0.5)</script>。<script type="math/tex">W</script> 对称且特征值为 <script type="math/tex">0.9,0.3</script>，所以 <script type="math/tex">\lVert W\rVert_2=0.9</script>。单步反传矩阵及其 Gram 矩阵为</p>
+<script type="math/tex; mode=display">
+A=W^\top D_t=\begin{bmatrix}0.54&0.15\\0.27&0.30\end{bmatrix},
+\qquad
+A^\top A=\begin{bmatrix}0.3645&0.162\\0.162&0.1125\end{bmatrix}.
+</script>
+<p>对 <script type="math/tex">A^\top A</script> 求特征值再开方，得到 <script type="math/tex">\lVert A\rVert_2\approx0.666</script>，小于使用当步激活导数得到的上界 <script type="math/tex">0.9\times0.9=0.81</script>，也小于使用 <script type="math/tex">\sup|\tanh'|=1</script> 得到的统一上界 <script type="math/tex">0.9</script>。</p>
+<p><strong>例 6.4、6.8 与 6.34｜同一因子连乘的量级。</strong> 下表的幂次表示假定每步有效因子恒定时的缩放。如果因子来自范数上界，则对应幂次也只给出上界。</p>
+<table>
+<thead>
+<tr>
+<th>讲义算例</th>
+<th>因子与步数</th>
+<th>缩放倍数</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>例 6.4</td>
+<td><script type="math/tex">0.5^{10}</script>、<script type="math/tex">0.5^{50}</script>、<script type="math/tex">2^{10}</script></td>
+<td><script type="math/tex">9.77\times10^{-4}</script>、<script type="math/tex">8.88\times10^{-16}</script>、<script type="math/tex">1024</script></td>
+</tr>
+<tr>
+<td>例 6.8</td>
+<td><script type="math/tex">0.25^{100}</script>、<script type="math/tex">0.99^{999}</script>、<script type="math/tex">1.01^{999}</script></td>
+<td><script type="math/tex">6.22\times10^{-61}</script>、<script type="math/tex">4.36\times10^{-5}</script>、<script type="math/tex">2.08\times10^4</script></td>
+</tr>
+<tr>
+<td>例 6.34</td>
+<td><script type="math/tex">0.9^{50}</script>、<script type="math/tex">1.1^{50}</script>、<script type="math/tex">1.1^{100}</script></td>
+<td><script type="math/tex">0.00515</script>、<script type="math/tex">117.39</script>、<script type="math/tex">1.38\times10^4</script></td>
+</tr>
+</tbody></table>
+<p>这些小数本身仍可由双精度表示。写入参数更新时，一个很小的量可能在与大得多的量相加时被舍掉。浮点下溢则取决于该数值自身的量级。</p>
+<h2 id="梯度裁剪与考场检查"><a href="#梯度裁剪与考场检查" class="headerlink" title="梯度裁剪与考场检查"></a>梯度裁剪与考场检查</h2><p>按全局二范数裁剪先把各参数梯度视为同一个向量 <script type="math/tex">g</script>。当 <script type="math/tex">\lVert g\rVert_2>\theta</script> 时，使用 <script type="math/tex">\theta g/\lVert g\rVert_2</script>。<strong>例 6.9</strong> 取 <script type="math/tex">g=(3,4)</script>、<script type="math/tex">\theta=2</script>，裁剪后得到 <script type="math/tex">(1.2,1.6)</script>，方向保持且范数等于 2。逐分量裁剪到 <script type="math/tex">[-2,2]</script> 会得到 <script type="math/tex">(2,2)</script>，方向偏转且范数为 <script type="math/tex">2\sqrt 2</script>。裁剪作用在求出的梯度上，长程依赖仍由网络结构和状态轨迹决定。梯度连乘与按范数裁剪的分析参见 Pascanu 等人的工作。</p>
 <p>考场先标清损失挂在哪些步，再写 <script type="math/tex">g_t</script> 和 <script type="math/tex">\delta_t</script> 的递推。求状态梯度时数清 <script type="math/tex">T-k</script> 条边，求共享参数梯度时列出每次使用的位置。若每步夹带不同的局部因子，例如 <script type="math/tex">(1.2,1.2,0.1,1.2)</script>，答案取其乘积 <script type="math/tex">0.1728</script>，可见一次强饱和足以压过多次放大。</p>
 <h2 id="参考文献"><a href="#参考文献" class="headerlink" title="参考文献"></a>参考文献</h2><ol>
 <li>《神经网络》课程讲义，第 1 讲〈序列建模与循环神经网络〉、第 2 讲〈随时间反向传播〉、第 3 讲〈长程依赖、梯度消失与梯度裁剪〉、第 10 讲〈算例演练与全章小结〉§4.3。</li>
-<li>Pascanu, R., Mikolov, T., &amp; Bengio, Y. (2013). <a target="_blank" rel="noopener" href="https://arxiv.org/abs/1211.5063">On the Difficulty of Training Recurrent Neural Networks</a>. ICML.</li>
+<li>Elman, J. L. (1990). <a target="_blank" rel="noopener" href="https://doi.org/10.1016/0364-0213(90)90002-E">Finding Structure in Time</a>. Cognitive Science.</li>
+<li>Pascanu, R., Mikolov, T., &amp; Bengio, Y. (2013). <a target="_blank" rel="noopener" href="https://proceedings.mlr.press/v28/pascanu13.html">On the Difficulty of Training Recurrent Neural Networks</a>. ICML.</li>
 </ol>
 
     </div>
